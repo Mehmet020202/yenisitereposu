@@ -163,12 +163,12 @@ var Theme2 = (function () {
     }
 
     /* Alt menu */
-    var navs = document.querySelectorAll ? document.querySelectorAll("#t2-bottom-nav button") : [];
+    var navs = document.querySelectorAll ? document.querySelectorAll("#t2-bottom-nav button, #t2-bottom-nav a") : [];
     var n;
     for (n = 0; n < navs.length; n++) {
       navs[n].onclick = function () {
         var act = this.getAttribute("data-nav"), j;
-        var btns = document.querySelectorAll("#t2-bottom-nav button");
+        var btns = document.querySelectorAll("#t2-bottom-nav button, #t2-bottom-nav a");
         for (j = 0; j < btns.length; j++) { btns[j].className = ""; }
         this.className = "t2-nav-active";
         if (act === "gold") { try { window.scrollTo(0, 0); } catch (e) {} }

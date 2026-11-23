@@ -214,6 +214,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   color: #2e3126;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .t2-fav-btn {
   -webkit-box-flex: 0; flex: 0 0 auto;
@@ -240,7 +241,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   white-space: nowrap;
 }
 .t2-psell-val { font-weight: 700; font-size: 16px; color: #8a6420; } /* altin/kahverengi satis */
-.t2-pdir { display: block; font-size: 11px; font-weight: 700; }
+.t2-pdir { display: inline; margin-left: 5px; font-size: 11px; font-weight: 700; line-height: 1; }
 .t2-pdir-up { color: #2e7d32; }
 .t2-pdir-down { color: #c0392b; }
 .t2-empty {
@@ -283,7 +284,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   z-index: 40;
   padding-bottom: 4px;
 }
-#t2-bottom-nav button {
+#t2-bottom-nav button, #t2-bottom-nav a {
   -webkit-box-flex: 1; flex: 1 1 0;
   border: 0; background: none;
   color: #8b8a76;
@@ -291,8 +292,9 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   padding: 9px 0 7px;
   cursor: pointer;
   text-align: center;
+  text-decoration: none;
 }
-#t2-bottom-nav button span { display: block; margin-top: 2px; }
+#t2-bottom-nav button span, #t2-bottom-nav a span { display: block; margin-top: 2px; }
 #t2-bottom-nav .t2-nav-active { color: #55603d; font-weight: 700; }
 
 /* ---------- F. WHATSAPP SABIT BUTON ---------- */
@@ -397,6 +399,22 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   cursor: pointer;
 }
 .t2-iban-pill:hover { background: rgba(255, 255, 255, 0.14); }
+.t2-admin-btn {
+  display: none;
+  margin-top: 8px;
+  margin-left: 8px;
+  padding: 5px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.10);
+  color: #f3efdf;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.t2-admin-btn:hover { background: rgba(255, 255, 255, 0.20); }
 #t2-iban-sheet {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
@@ -511,12 +529,14 @@ html.ui-preview-on body { padding-top: 30px; }
 
 /* ---------- TABLET (768-1023px): alt menu yok, icerik ortalanir -------- */
 @media (min-width: 768px) {
-  #theme2-root { padding-bottom: 24px; }
-  #t2-bottom-nav { display: none; }
+  #theme2-root { padding-bottom: 70px; }
+  #t2-bottom-nav { -webkit-box-pack: center; justify-content: center; padding-bottom: 6px; }
+  #t2-bottom-nav button, #t2-bottom-nav a { -webkit-box-flex: 0; flex: 0 0 130px; }
+  .t2-admin-btn { display: inline-block; }
   #t2-band { padding: 0 10px; }
   #t2-header, #t2-ticker { max-width: 720px; margin-left: auto; margin-right: auto; }
   #t2-content-wrap { max-width: 1000px; margin-left: auto; margin-right: auto; }
-  .t2-whatsapp { bottom: 22px; }
+  .t2-whatsapp { bottom: 84px; }
 }
 
 /* ---------- MASAUSTU (>=1024px): yesil band tam genislik, kartlar bantta -- */
@@ -536,6 +556,7 @@ html.ui-preview-on body { padding-top: 30px; }
  * tv-mode DEGIL) bu kurallara takilmaz, asagidaki zengin duzenini alir.
  * Eski Toshiba -> grid desteklemedigi icin JS tv-mode ekler -> pasif kalir. */
 html.tv-mode.ui-theme-2, html.tv-mode.ui-theme-2 body { overflow: hidden; height: 100%; }
+html.tv-mode #t2-bottom-nav { display: none; }
 html.tv-mode #theme2-root {
   min-height: 100vh;
   display: -webkit-box; display: flex;
@@ -751,8 +772,8 @@ html.tv-mode .t2-whatsapp { display: none !important; }
       margin-bottom: 0;
       border-bottom: 1px solid #eee9dc;
       -webkit-box-shadow: none; box-shadow: none;
-      min-height: 60px;
-      padding: 14px 0;
+      min-height: 52px;
+      padding: 8px 0;
     }
     html:not(.tv-mode) .t2-prow:last-child { border-bottom: 0; }
     html:not(.tv-mode) .t2-prow:nth-child(even) { background: #f7f5ea; }
@@ -762,4 +783,94 @@ html.tv-mode .t2-whatsapp { display: none !important; }
     /* Ust bar sticky iken onizleme cubugu ustte kalmasin */
     html.ui-preview-on:not(.tv-mode) #t2-band { top: 46px; }
   }
+}
+
+/* ---------- GENIS MASAUSTU: ALT MENUYLE CAKISMAYI ONLE -------- */
+@media (min-width: 1181px) {
+  html:not(.tv-mode) #theme2-root { padding: 14px 30px 72px; }
+  html:not(.tv-mode) #t2-band { padding: 4px 22px 8px; }
+  html:not(.tv-mode) #t2-ticker { padding: 8px 0 4px; gap: 12px; }
+  html:not(.tv-mode) .t2-cur-card { padding: 8px 14px; }
+  html:not(.tv-mode) #t2-content-wrap { padding-top: 10px; }
+  html:not(.tv-mode) #t2-table-head { padding: 10px 22px; }
+  html:not(.tv-mode) #t2-footer { margin-top: 12px; padding: 14px 24px; }
+}
+
+/* ---------- KISA EKRANLAR: DIKEY SIGDIRMA (yatay kaydirma yok) -------- */
+@media (max-width: 767px) and (max-height: 900px) {
+  #theme2-root { padding-bottom: 56px; }
+  #t2-band { padding-top: 4px; padding-bottom: 6px; }
+  #t2-header { padding: 6px 0 0; }
+  #t2-brand-name { font-size: 22px; letter-spacing: 3px; }
+  .t2-brand-sub { display: none; }
+  #t2-ticker { padding: 6px 4px 2px; }
+  .t2-cur-name { margin-bottom: 2px; }
+  .t2-cur-row { margin-bottom: 1px; }
+  #t2-toolbar { padding: 8px 8px 4px; }
+  .t2-tab { padding: 7px 10px; margin-right: 4px; font-size: 12px; }
+  .t2-tab-icon { padding: 7px 9px; }
+  #t2-search-row { padding: 0 8px 6px; }
+  #t2-search-input { padding: 7px 12px; }
+  #t2-table-head { padding: 4px 12px 6px; }
+  #t2-products-body { padding: 0 8px; }
+  .t2-prow { padding: 8px 10px; }
+  .t2-pdir { display: inline; margin-left: 5px; font-size: 10px; }
+  #t2-footer { padding: 8px 12px; }
+  .t2-note { display: none; }
+  #t2-bottom-nav { height: 56px; }
+  #t2-bottom-nav button, #t2-bottom-nav a { padding-top: 5px; padding-bottom: 3px; }
+  #t2-bottom-nav svg { width: 19px; height: 19px; }
+  .t2-whatsapp { bottom: 70px; }
+}
+
+@media (min-width: 768px) and (max-height: 820px) {
+  html:not(.tv-mode) #theme2-root { padding-top: 8px; padding-bottom: 58px; }
+  html:not(.tv-mode) #t2-band { padding-top: 4px; padding-bottom: 6px; border-radius: 16px; }
+  html:not(.tv-mode) #t2-header { padding: 6px 0 0; }
+  html:not(.tv-mode) #t2-brand-name { font-size: 22px; letter-spacing: 3px; }
+  html:not(.tv-mode) .t2-brand-sub { font-size: 8px; }
+  html:not(.tv-mode) #t2-ticker { padding: 6px 0 2px; gap: 8px; }
+  html:not(.tv-mode) .t2-cur-card { padding: 6px 10px; }
+  html:not(.tv-mode) .t2-cur-name { margin-bottom: 2px; font-size: 11px; }
+  html:not(.tv-mode) .t2-cur-row { margin-bottom: 1px; font-size: 11px; }
+  html:not(.tv-mode) .t2-cur-buy,
+  html:not(.tv-mode) .t2-cur-sell { font-size: 13px; }
+  html:not(.tv-mode) #t2-content-wrap { padding-top: 6px; }
+  html:not(.tv-mode) #t2-table-head { padding: 7px 16px; }
+  html:not(.tv-mode) #t2-products-body { padding: 0 16px 2px; }
+  html:not(.tv-mode) .t2-prow { height: 44px; min-height: 44px; padding: 2px 0; overflow: hidden; }
+  html:not(.tv-mode) .t2-pname,
+  html:not(.tv-mode) .t2-pbuy,
+  html:not(.tv-mode) .t2-psell-val { font-size: 14px; }
+  html:not(.tv-mode) .t2-pdir { display: inline; margin-left: 5px; font-size: 10px; }
+  html:not(.tv-mode) #t2-footer { margin-top: 8px; padding: 8px 16px; }
+  html:not(.tv-mode) .t2-note { display: none; }
+  html:not(.tv-mode) #t2-bottom-nav { height: 52px; }
+  html:not(.tv-mode) #t2-bottom-nav button,
+  html:not(.tv-mode) #t2-bottom-nav a { padding-top: 5px; padding-bottom: 4px; }
+  html:not(.tv-mode) #t2-bottom-nav svg { width: 19px; height: 19px; }
+  html:not(.tv-mode) .t2-whatsapp { bottom: 66px; }
+}
+
+@media (min-width: 768px) and (max-height: 650px) {
+  html:not(.tv-mode) #theme2-root { padding-bottom: 50px; }
+  html:not(.tv-mode) #t2-band { padding-top: 2px; padding-bottom: 3px; }
+  html:not(.tv-mode) #t2-header { padding: 2px 0 0; }
+  html:not(.tv-mode) #t2-brand-name { font-size: 18px; }
+  html:not(.tv-mode) .t2-brand-sub { display: none; }
+  html:not(.tv-mode) #t2-ticker { padding: 3px 0 0; }
+  html:not(.tv-mode) .t2-cur-name { display: none; }
+  html:not(.tv-mode) .t2-cur-row { margin-bottom: 0; }
+  html:not(.tv-mode) .t2-cur-buy,
+  html:not(.tv-mode) .t2-cur-sell { font-size: 12px; }
+  html:not(.tv-mode) #t2-table-head { padding: 2px 14px 3px; }
+  html:not(.tv-mode) .t2-prow { height: 30px; min-height: 30px; padding: 1px 0; }
+  html:not(.tv-mode) .t2-pname,
+  html:not(.tv-mode) .t2-pbuy,
+  html:not(.tv-mode) .t2-psell-val { font-size: 13px; }
+  html:not(.tv-mode) #t2-footer { padding: 3px 14px; }
+  html:not(.tv-mode) #t2-bottom-nav { height: 46px; }
+  html:not(.tv-mode) #t2-bottom-nav button span,
+  html:not(.tv-mode) #t2-bottom-nav a span { margin-top: 0; font-size: 10px; }
+  html:not(.tv-mode) .t2-whatsapp { bottom: 58px; }
 }

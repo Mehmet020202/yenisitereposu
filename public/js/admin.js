@@ -346,18 +346,13 @@
       if (!PriceFormatter.freshnessInfo(t, receivedAt,
           (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000).fresh) { return; }
       haremAdminEventTime = Math.max(haremAdminEventTime, t);
-      var cloudAge = state.market && state.market.updatedAt
-        ? receivedAt - Number(state.market.updatedAt) : Infinity;
-      var cloudFresh = state.market && state.market.source !== "browser-fallback" &&
-        cloudAge >= 0 && cloudAge < 180000;
-      if (cloudFresh) { return; }
       var merged = {}, k;
       if (state.market) { for (k in state.market) { if (state.market.hasOwnProperty(k)) { merged[k] = state.market[k]; } } }
       for (k in out) { if (out.hasOwnProperty(k)) { merged[k] = out[k]; } }
       merged.updatedAt = receivedAt;
       merged.marketTime = t;
       merged.receivedAt = receivedAt;
-      merged.source = "browser-fallback";
+      merged.source = "harem-live";
       state.market = merged;
       renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
 

@@ -486,6 +486,24 @@ html, body {
   padding: 3px 10px;
 }
 .tv-admin-link:hover { color: #D4AF62; border-color: rgba(212,175,98,0.5); }
+.tv-admin-bottom {
+  position: fixed;
+  right: 22px;
+  bottom: 18px;
+  z-index: 60;
+  display: inline-block;
+  padding: 9px 16px;
+  border: 1px solid rgba(212,175,98,0.5);
+  border-radius: 8px;
+  background: rgba(20,22,18,0.92);
+  color: #E7C878;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.tv-admin-bottom:hover { background: rgba(40,43,35,0.96); border-color: #E7C878; }
 
 /* WhatsApp butonu (iletisim seridinde; yesil vurgu, gercek wa.me linki) */
 .tv-whatsapp {
@@ -962,5 +980,13 @@ body.theme-classic .tv-theme-toggle { color: #55554f; background-color: #f0efe9;
   #tv-status-box { font-size: 12px; }
   .tv-note { display: none; }
   .tv-contact-row { font-size: 12px; line-height: 1.2; }
-  .tv-admin-link { display: none; }
+  .tv-admin-link { margin-top: 4px; padding: 2px 8px; font-size: 11px; }
+  .tv-admin-bottom { right: 14px; bottom: 8px; padding: 6px 12px; font-size: 12px; }
+}
+
+@media (max-width: 360px) {
+  #tv-currency-box { padding: 8px 8px; }
+  .cur-buy, .cur-sell { font-size: 11px; margin-right: 8px; }
+  .tv-cell-name { font-size: 13px; }
+  .tv-cell-price { font-size: 12px; }
 }

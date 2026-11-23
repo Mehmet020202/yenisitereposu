@@ -66,7 +66,8 @@ function connectDb() {
     const apiKey = process.env.FB_API_KEY;
     const token = await mintIngestToken();
     if (!firebaseApp) {
-      firebaseApp = firebase.initializeApp({
+      const existing = (firebase.apps || []).filter((app) => app.name === APP_NAME)[0];
+      firebaseApp = existing || firebase.initializeApp({
         apiKey,
         databaseURL: url,
         projectId: process.env.FB_PROJECT_ID

@@ -90,7 +90,8 @@ altug-kuyumculuk/
 ├── firebase/
 │   ├── database.rules.json  → güvenlik kuralları (aşağıda özet)
 │   └── storage.rules        → reklam/logo görselleri
-├── tests/run-tests.js       → 17 otomatik motor/doğrulama/Harem eşleme testi
+├── tests/run-tests.js       → 19 motor/doğrulama/Harem eşleme testi
+├── tests/db-layer-tests.js  → 9 SSE/REST veri katmanı testi
 ├── firebase.json            → Hosting + rules + /tv /admin rewrite
 └── .env.example             → secret ŞABLOLARI (gerçek değerler PC'de TUTULMAZ)
 ```
@@ -250,7 +251,8 @@ Gerekli: Google Cloud hesabı (firebasewith aynı proje önerilir).
 | 11 | Yetkisiz kullanıcı yazamasın | ⚠ Rules dosyası hazır; Console Rules Playground'da testedin |
 | — | **Gerçek Toshiba cihazında test** | ❌ **YAPILMADI.** Kod ES5 + eski SDK + savunmalı try/catch ile eski tarayıcıya göre yazıldı, ancak gerçek cihazda test edilmeden kesin uyumluluk iddia edilmez. |
 
-Ayrıca: `tests/run-tests.js` 17 motor/doğrulama/Harem eşleme testi içerir.
+Ayrıca: `tests/run-tests.js` 19 motor/doğrulama/Harem eşleme testi,
+`tests/db-layer-tests.js` 9 SSE/REST veri katmanı testi içerir.
 Bu testler Firebase Rules veya gerçek Cloud Run dağıtımını doğrulamaz.
 `public/tests.html` tarayıcıda aynı senaryoların koşumunu gösterir.
 
@@ -290,10 +292,10 @@ sahte polling mimarisi satılmaz.)
 - ✅ USD/EUR sabit TL düzeltmeleri bağımsız; altın çarpanlarından ayrı
 - ✅ Dinamik ürün yönetimi (ekle/düzenle/sırala/gizle/arşiv/onaylı sil)
 - ✅ Reklam yönetimi ve rotasyonu
-- ✅ Sayfa yenilemeden anlık senkronizasyon (RTDB abonelikleri)
+- ✅ Sayfa yenilemeden anlık senkronizasyon (RTDB SSE akışı + REST yedek)
 - ✅ Veri doğrulama + son geçerli fiyat koruma + "güncel değil" uyarısı
 - ✅ Security Rules (TV okar, admin yazar, bulut sadece fiyat yazar)
-- ✅ Otomatik testler yazıldı ve geçirildi (17/17)
+- ✅ Otomatik testler yazıldı ve geçirildi (19/19 + 9/9 DB katmanı)
 - ✅ Harem gerçek mesaj şeması: **CANLI probe ile doğrulandı** (`meta.time` + `data.{ALTIN,USDTRY,EURTRY}`)
 - ⚠ Test 7 (site kapalıyken güncelleme): **dağıtım sonrası Cloud Run loguyla kanıtlanmalı**
 - ❌ Gerçek Toshiba tarayıcı testi: **yapılmadı; uyumluluk iddiası yoktur**

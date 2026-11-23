@@ -137,7 +137,7 @@
       state.market.updatedAt, Date.now(), staleLimit
     );
     if (!info.fresh) { return true; }
-    if (state.market.source === "browser-fallback" && state.market.receivedAt) {
+    if ((state.market.source === "browser-fallback" || state.market.source === "harem-live") && state.market.receivedAt) {
       return !PriceFormatter.freshnessInfo(state.market.receivedAt, Date.now(), staleLimit).fresh;
     }
     return false;
@@ -346,13 +346,14 @@
     var dot = byId("tv-live-dot"), txt = byId("tv-live-text");
     if (!dot || !txt) { return; }
     var st = state.status && state.status.harem ? state.status.harem : "unknown";
-    var viaFallbackFresh = state.market && state.market.source === "browser-fallback" &&
+    var viaHaremFresh = state.market &&
+      (state.market.source === "browser-fallback" || state.market.source === "harem-live") &&
       !effectiveStale();
     var live = !effectiveStale() &&
-      ((AppDb.isConnected() && st === "connected") || viaFallbackFresh);
-    dot.className = "dot " + (live ? "dot-green" : (st === "connected" || viaFallbackFresh ? "dot-amber" : "dot-red"));
+      ((AppDb.isConnected() && st === "connected") || viaHaremFresh);
+    dot.className = "dot " + (live ? "dot-green" : (st === "connected" || viaHaremFresh ? "dot-amber" : "dot-red"));
     var label = txt.firstChild ? txt.firstChild.nodeValue : "";
-    var next = live ? (viaFallbackFresh && st !== "connected" ? "CANLI (YEDEK)" : "CANLI")
+    var next = live ? "CANLI"
       : (st !== "connected" ? "BAĞLANTI YOK" : "BEKLEMEDE");
     if (label !== next) {
       if (txt.firstChild) { txt.firstChild.nodeValue = next; }
@@ -464,8 +465,8 @@
     AppDb.subscribe("products", function (v) { state.products = v || {}; renderAll(); }, pollMs);
     AppDb.subscribe("currencyAdjustments", function (v) { state.adjustments = v || {}; renderCurrencies(); renderTheme2(); }, pollMs);
     AppDb.subscribe("advertisements", function (v) { state.ads = v || {}; startAdRotation(); }, pollMs);
-    AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
-    AppDb.poll("branding", function (v) {
+    AppDb.subscribe("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
+    AppDb.subscribe("branding", function (v) {
       state.branding = v || {};
       var logo = byId("tv-logo"), brand = byId("tv-brand-name");
       if (logo && v && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
@@ -631,12 +632,6 @@
       if (!PriceFormatter.freshnessInfo(t, receivedAt,
           (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000).fresh) { return; }
       haremLastEventTime = Math.max(haremLastEventTime, t);
-      /* Bulut akisi son 3 dakika icinde geldiyse ve gercekten tazeyse yedek yerine bulut kalir */
-      var cloudFresh = state.market && state.market.source !== "browser-fallback" &&
-        state.market.updatedAt && receivedAt >= Number(state.market.updatedAt) &&
-        receivedAt - Number(state.market.updatedAt) <
-          ((window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000);
-      if (cloudFresh) { return; }
       var merged = {}, k;
       if (state.market) {
         for (k in state.market) {
@@ -647,7 +642,7 @@
       merged.updatedAt = receivedAt;
       merged.marketTime = t;
       merged.receivedAt = receivedAt;
-      merged.source = "browser-fallback";
+      merged.source = "harem-live";
       state.market = merged;
       if (!state.status) { state.status = {}; }
       state.status.harem = "connected";

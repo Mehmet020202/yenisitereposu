@@ -11,3 +11,8 @@ serviceAccount*.json
 # Isletim sistemi
 Thumbs.db
 .DS_Store
+
+# Yerel yedek/diagnostic ciktilari
+*.bak
+__preview*
+__sdkdiag*

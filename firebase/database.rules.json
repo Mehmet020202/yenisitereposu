@@ -71,7 +71,7 @@
     },
 
     "admins": {
-      ".read": "auth != null",
+      ".read": "auth != null && auth.uid == data.child('rootAdminUid').val()",
       ".write": "auth != null && data.child('rootAdminUid').exists() && data.child('rootAdminUid').val() != '' && auth.uid == data.child('rootAdminUid').val()",
       "rootAdminUid": {
         ".validate": "newData.isString() && newData.val().length >= 10"

@@ -25,6 +25,8 @@ var AppDb = (function () {
   var disconnectHandlers = [];
   var activeStreamCount = 0;
   var maxActiveStreams = 5;
+  var subscriptions = [];
+  var networkReady = false;
 
   /* localStorage erişimi güvenli sarmalayıcı (TV sandbox'ında kapalı olabilir) */
   function safeGet(key) {
@@ -102,10 +104,39 @@ var AppDb = (function () {
     return useCompat ? root.ref(path) : root.child(path);
   }
 
+  function refreshAllSubscriptions() {
+    var i;
+    for (i = 0; i < subscriptions.length; i++) {
+      try { subscriptions[i].refresh(); } catch (e) {}
+    }
+  }
+
+  function installNetworkHandlers() {
+    if (networkReady) { return; }
+    networkReady = true;
+    try {
+      if (typeof document !== "undefined" && document.addEventListener) {
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden || document.visibilityState === "visible") {
+            refreshAllSubscriptions();
+          }
+        });
+      }
+    } catch (e) {}
+    try {
+      if (typeof window !== "undefined" && window.addEventListener) {
+        window.addEventListener("online", refreshAllSubscriptions);
+        window.addEventListener("pageshow", refreshAllSubscriptions);
+      }
+    } catch (e) {}
+    setInterval(refreshAllSubscriptions, 45 * 60 * 1000);
+  }
+
   /* Bir yolu dinle; RTDB REST SSE varsa anlik akisi kullan, eski tarayici
    * veya ag hatasinda auth-farkinda REST poll'a geri don. */
   function subscribe(path, handler, intervalMs) {
     handler = handler || function () {};
+    installNetworkHandlers();
     if (!window.EventSource || !window.EventSource.prototype ||
         !window.EventSource.prototype.addEventListener) {
       return poll(path, handler, intervalMs || 5000);
@@ -114,11 +145,15 @@ var AppDb = (function () {
       return poll(path, handler, intervalMs || 5000);
     }
     activeStreamCount++;
-    var stopStream = streamSubscribe(path, handler, intervalMs || 5000);
+    var entry = { refresh: function () {} };
+    var stopStream = streamSubscribe(path, handler, intervalMs || 5000, entry);
+    subscriptions.push(entry);
     var released = false;
     return function () {
       if (released) { return; }
       released = true;
+      var idx = subscriptions.indexOf(entry);
+      if (idx >= 0) { subscriptions.splice(idx, 1); }
       activeStreamCount--;
       stopStream();
     };
@@ -160,7 +195,7 @@ var AppDb = (function () {
     return value;
   }
 
-  function streamSubscribe(path, handler, fallbackInterval) {
+  function streamSubscribe(path, handler, fallbackInterval, entry) {
     var stopped = false;
     var source = null;
     var sourceGeneration = 0;
@@ -277,6 +312,25 @@ var AppDb = (function () {
         }
       };
     }
+
+    function refresh() {
+      if (stopped) { return; }
+      closeStream();
+      if (stopPoll) { stopPoll(); stopPoll = null; }
+      if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
+      streamToken(false, function (token, error) {
+        if (stopped) { return; }
+        if (error || !token) { startPolling(); }
+        else { openStream(token); }
+      });
+      restGet(path, function (value, error) {
+        if (stopped || error) { return; }
+        lastValue = value;
+        hasValue = true;
+        emitValue();
+      });
+    }
+    entry.refresh = refresh;
 
     initialTimer = setTimeout(function () {
       initialTimer = null;

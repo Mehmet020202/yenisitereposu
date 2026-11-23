@@ -42,7 +42,7 @@ steps:
       - --port=8080
       - --allow-unauthenticated
       - --service-account=price-ingestion@$PROJECT_ID.iam.gserviceaccount.com
-      - --set-env-vars=HAREM_SOCKET_URL=https://socket.haremaltin.com,HAREM_SYMBOLS=ALTIN,USDTRY,EURTRY
+      - --set-env-vars=HAREM_SOCKET_URL=https://socket.haremaltin.com,HAREM_SYMBOLS=ALTIN^,USDTRY^,EURTRY
       - --update-secrets=FB_PROJECT_ID=FB_PROJECT_ID:latest,FB_CLIENT_EMAIL=FB_CLIENT_EMAIL:latest,FB_PRIVATE_KEY=FB_PRIVATE_KEY:latest,FB_DATABASE_URL=FB_DATABASE_URL:latest,FB_API_KEY=FB_API_KEY:latest
 
 options:

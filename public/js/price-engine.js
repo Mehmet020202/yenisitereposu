@@ -17,6 +17,7 @@ var PriceEngine = (function () {
 
   /* Ortak HAS referans değerini seçer. */
   function getBasePrice(market, settings) {
+    if (!market) { return null; }
     var ref = settings && settings.goldReference ? settings.goldReference : "has_buy";
     var base = ref === "has_sell" ? market.hasSell : market.hasBuy;
     var n = parseFloat(base);
