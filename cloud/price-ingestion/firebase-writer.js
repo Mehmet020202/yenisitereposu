@@ -90,7 +90,7 @@ function connectDb() {
 async function writeMarketPrices(partial, serverTime) {
   const root = await connectDb();
   const receivedAt = Date.now();
-  const marketTime = (typeof serverTime === "number" && isFinite(serverTime) && serverTime > 0)
+  const marketTime = (typeof serverTime === "number" && Number.isFinite(serverTime) && serverTime > 0)
     ? serverTime : receivedAt;
   const payload = Object.assign({}, partial, {
     updatedAt: receivedAt,

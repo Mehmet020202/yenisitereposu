@@ -446,20 +446,23 @@
   /* ---------- 4) VERI ABONELIKLERI (RTDB SSE + REST yedegi) ----------
    * EventSource varsa Firebase degisiklikleri aninda gelir; eski TV veya ag
    * hatasinda AppDb.subscribe XHR poll yedegine iner. Firebase birincil kaynak;
-   * canli fiyat icin Harem socket
-   * yedegi (asagida) marketPrices'i tazeler. marketPrices tazelik korumasiyla
-   * guncellenir: daha ESKI bir deger daha CANLI olanin uzerine yazilmaz. */
+   * Cloud Run ana fiyat saglayicisidir. Cloud akisi bayatlarsa FallbackManager
+   * kontrollu bicimde tarayici yedegini acar, Cloud geri geldiginde ise derhal kapatir. */
   function subscribeAll() {
     var pollMs = 5000;
     AppDb.subscribe("marketPrices", function (v) {
       if (!v) { return; }
-      var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
-      var inc = v.updatedAt ? v.updatedAt : 0;
-      if (inc >= cur) {
-        state.market = v;
-        try { AppDb.cacheMarket(v); } catch (e) {}
+      if (fallbackMgr) {
+        fallbackMgr.onCloudMarket(v);
+      } else {
+        var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
+        var inc = v.updatedAt ? v.updatedAt : 0;
+        if (inc >= cur) {
+          state.market = v;
+          try { AppDb.cacheMarket(v); } catch (e) {}
+        }
+        renderAll();
       }
-      renderAll();
     }, pollMs);
     AppDb.subscribe("settings", function (v) { state.settings = v || {}; renderAll(); }, pollMs);
     AppDb.subscribe("products", function (v) { state.products = v || {}; renderAll(); }, pollMs);
@@ -490,182 +493,38 @@
     } catch (e) {}
   }
 
-  /* ---------- 6) HAREM DOGRUDAN YEDEK (config.allowBrowserFallback=true ise) ----------
-   * Bulut toplama hizmeti uzun sure veri getirmezse TV, kullanicinin
-   * dogruladigi yontemle (socket.io 4.4.1, websocket transport) dogrudan
-   * Harem'e baglanir. Bu ver YALNIZCA ekranda gosterilir; Firebase'e
-   * yazilMAZ (TV'nin yazma izni yoktur ve olmamalidir). */
-  var haremSocket = null;
-  var haremRetryMs = 5000;
-  var haremRetryTimer = null;
-  var haremLastEventTime = 0;
-  var haremLastPayloadAt = 0;
-  var haremSilenceLimitMs = 5 * 60 * 1000;
-  var haremWatchdogTimer = null;
-
-  /* SDK'yi sirayla kaynaklardan yukle (biri engelliyse digeri denenir). */
-  function loadScriptList(list, idx, onOk) {
-    if (idx >= list.length) { onOk(false); return; }
-    try {
-      var sc = document.createElement("script");
-      sc.src = list[idx];
-      sc.onload = function () { onOk(true); };
-      sc.onerror = function () { loadScriptList(list, idx + 1, onOk); };
-      var head = document.head || document.getElementsByTagName("head")[0];
-      if (head) { head.appendChild(sc); } else { onOk(false); }
-    } catch (e) { onOk(false); }
-  }
-  function loadScript(src, onOk) { loadScriptList([src], 0, onOk); }
-
-  function scheduleHaremRetry() {
-    if (haremRetryTimer) { return; }
-    haremRetryTimer = setTimeout(function () {
-      haremRetryTimer = null;
-      maybeStartHaremFallback();
-    }, haremRetryMs);
-    haremRetryMs = Math.min(haremRetryMs * 2, 60000);
-  }
-
-  function startHaremWatchdog() {
-    if (haremWatchdogTimer) { return; }
-    haremWatchdogTimer = setInterval(function () {
-      var socket = haremSocket;
-      if (!socket || !socket.connected ||
-          !PriceFormatter.isFeedSilent(haremLastPayloadAt, Date.now(),
-            haremSilenceLimitMs)) { return; }
-      if (window.console && console.warn) {
-        console.warn("Harem TV akisi sessiz; baglanti yenileniyor");
-      }
-      haremSocket = null;
-      haremLastPayloadAt = Date.now();
-      haremSilenceLimitMs = Math.min(haremSilenceLimitMs * 2, 30 * 60 * 1000);
-      try { socket.close(); } catch (e) {}
-      scheduleHaremRetry();
-    }, 30000);
-  }
-
-  /* Eski TV tarayicilarinda WebSocket bulunmayabilir: baglanti once
-   * uzun-polling ile kurulur, destekleniyorsa WebSocket'e yukseltilir.
-   * Onceden transports=["websocket"] sabitti; WebSocket'i olmayan cihazda
-   * canli yedek HIC calismiyor ve ekran "GUNCEL DEGIL" bandinda kaliyordu.
-   * Ayrica baglanti kurulamazsa artan bekleme ile yeniden denenir. */
-  var haremUsePolling = false;
-
-  function connectHaremSocket() {
-    if (typeof window.io !== "function") { return false; }
-    if (haremSocket) { return true; }
-    try {
-      haremSocket = window.io("https://socket.haremaltin.com", {
-        transports: [haremUsePolling ? "polling" : "websocket"],
-        upgrade: true,
-        reconnection: true,
-        reconnectionDelay: 2000,
-        reconnectionDelayMax: 30000,
-        timeout: 20000,
-        forceNew: true
-      });
-      var socket = haremSocket;
-      startHaremWatchdog();
-      socket.on("price_changed", function (payload) {
-        if (haremSocket === socket) { applyFallbackPayload(payload); }
-      });
-      socket.on("connect", function () {
-        if (haremSocket !== socket) { return; }
-        haremRetryMs = 5000;
-        haremLastPayloadAt = Date.now();
-        try {
-          socket.emit("subscribe", ["ALTIN", "USDTRY", "EURTRY"]);
-          setTimeout(function () { try { if (haremSocket === socket) { socket.emit("subscribe", { symbols: ["ALTIN", "USDTRY", "EURTRY"] }); } } catch (e) {} }, 1500);
-          setTimeout(function () { try { if (haremSocket === socket) { socket.emit("join", ["ALTIN", "USDTRY", "EURTRY"]); } } catch (e) {} }, 3000);
-        } catch (e) {}
-      });
-      socket.on("disconnect", function () {
-        if (haremSocket === socket) { scheduleHaremRetry(); }
-      });
-      /* WebSocket yoksa/engellendiyse polling denenir (eski TV icin tek
-       * sans); polling de olmazsa artan bekleme ile yeniden denenir. */
-      socket.on("connect_error", function () {
-        if (haremSocket !== socket) { return; }
-        haremSocket = null;
-        try { socket.close(); } catch (e) {}
-        haremUsePolling = !haremUsePolling;
-        scheduleHaremRetry();
-      });
-      return true;
-    } catch (e) { haremSocket = null; return false; }
-  }
-  function applyFallbackPayload(res) {
-    try {
-      if (!res || !res.data) { return; }
-      var MAPF = {
-        ALTIN: ["hasBuy", "hasSell"],
-        USDTRY: ["usdBuy", "usdSell"],
-        EURTRY: ["eurBuy", "eurSell"]
-      };
-      var out = {}, sym, rec, b, s;
-      for (sym in MAPF) {
-        if (!MAPF.hasOwnProperty(sym)) { continue; }
-        rec = res.data[sym];
-        if (!rec || typeof rec !== "object") { continue; }
-        b = PriceValidator.toNumber(rec.alis);
-        s = PriceValidator.toNumber(rec.satis);
-        if (isFinite(b) && b > 0) { out[MAPF[sym][0]] = b; }
-        if (isFinite(s) && s > 0) { out[MAPF[sym][1]] = s; }
-        if (rec.dir && typeof rec.dir === "object") {
-          if (rec.dir.alis_dir === "up" || rec.dir.alis_dir === "down") {
-            out[MAPF[sym][0] + "Dir"] = rec.dir.alis_dir;
-          }
-          if (rec.dir.satis_dir === "up" || rec.dir.satis_dir === "down") {
-            out[MAPF[sym][1] + "Dir"] = rec.dir.satis_dir;
-          }
-        }
-      }
-      if (!out.hasBuy && !out.usdBuy) { return; }
-      var receivedAt = Date.now();
-      haremLastPayloadAt = receivedAt;
-      haremSilenceLimitMs = 5 * 60 * 1000;
-      var sourceTime = res.meta && isFinite(Number(res.meta.time))
-        ? Number(res.meta.time) : 0;
-      var t = PriceFormatter.normalizeMarketTime(sourceTime, receivedAt,
-        (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000);
-      if (haremLastEventTime && t < haremLastEventTime) { return; }
-      if (!PriceFormatter.freshnessInfo(t, receivedAt,
-          (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000).fresh) { return; }
-      haremLastEventTime = Math.max(haremLastEventTime, t);
-      var merged = {}, k;
-      if (state.market) {
-        for (k in state.market) {
-          if (state.market.hasOwnProperty(k)) { merged[k] = state.market[k]; }
-        }
-      }
-      for (k in out) { if (out.hasOwnProperty(k)) { merged[k] = out[k]; } }
-      merged.updatedAt = receivedAt;
-      merged.marketTime = t;
-      merged.receivedAt = receivedAt;
-      merged.source = "harem-live";
-      state.market = merged;
-      if (!state.status) { state.status = {}; }
-      state.status.harem = "connected";
-      try { AppDb.cacheMarket(merged); } catch (e) {}
-      renderAll();
-    } catch (e) {}
-  }
-  function maybeStartHaremFallback() {
+  /* ---------- 6) KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------
+   * Cloud Run ana fiyat kaynağıdır. Tarayıcı yedeği her açılışta BAŞLAMAZ.
+   * Yalnızca bulut fiyat akışı staleLimitMs (3 dk) boyunca güncellenmediğinde
+   * açılır; Cloud Run tekrar sağlıklı olduğunda yedek soket derhal kapatılır. */
+  var fallbackMgr = null;
+  function initFallbackManager() {
+    if (typeof FallbackManager === "undefined") { return; }
     var cfg = window.APP_CONFIG || {};
-    if (cfg.allowBrowserFallback !== true) { return; }
-    if (connectHaremSocket()) { return; }
-    loadScriptList([
-      "js/lib/socket.io.min.js",
-      "https://cdn.socket.io/4.4.1/socket.io.min.js",
-      "https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.min.js"
-    ], 0, function () {
-      if (!connectHaremSocket()) { scheduleHaremRetry(); }
+    fallbackMgr = FallbackManager.create({
+      role: "tv",
+      allowFallback: cfg.allowBrowserFallback !== false,
+      staleLimitMs: cfg.staleLimitMs || 180000,
+      checkIntervalMs: cfg.fallbackCheckIntervalMs || 10000,
+      onPrice: function (market, source) {
+        state.market = market;
+        try { AppDb.cacheMarket(market); } catch (e) {}
+        renderAll();
+      },
+      onStatus: function (statusInfo) {
+        if (!state.status) { state.status = {}; }
+        if (statusInfo.source === "browser-fallback") {
+          state.status.harem = statusInfo.socket === "connected" ? "connected" : "reconnecting";
+        }
+        renderLiveDot();
+        renderTheme2();
+      }
     });
   }
-
   /* ---------- MAIN ---------- */
   function main() {
     startClock();
+    initFallbackManager();
     /* Tasarim katmani: Firebase ayarlari gelmeden son bilinen/yayinlanan
      * tasarim (veya ?uiTheme onizlemesi) hemen uygulansin. */
     try { if (window.ThemeManager) { ThemeManager.init(); } } catch (e) {}
@@ -688,9 +547,24 @@
     /* AppDb.subscribe SSE kullanir, eski tarayiciya REST poll yedegi sunar;
      * Firebase SDK yuklenmemis olsa bile ekran dolar. */
     try { subscribeAll(); } catch (e) {}
-    /* Yedek Harem baglantisi canli fiyati besler (config bayragi aciksa;
-     * SDK olmasa da calisir). */
-    try { maybeStartHaremFallback(); } catch (e) {}
+    /* Fallback manager: Cloud Run fiyatı taze ise Harem bağlantısı AÇILMAZ.
+     * Yalnızca bulut fiyatı bayatlarsa kontrollü olarak başlar. */
+    try {
+      if (fallbackMgr) {
+        fallbackMgr.startCheckLoop();
+      }
+    } catch (e) {}
+    /* Sekme/sayfa kapanırken bağlantıları temizle */
+    try {
+      if (typeof window !== "undefined" && window.addEventListener) {
+        window.addEventListener("beforeunload", function () {
+          if (fallbackMgr) { fallbackMgr.destroy(); }
+        });
+        window.addEventListener("pagehide", function () {
+          if (fallbackMgr) { fallbackMgr.destroy(); }
+        });
+      }
+    } catch (e) {}
   }
 
   try {

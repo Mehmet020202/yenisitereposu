@@ -36,10 +36,13 @@ window.APP_CONFIG = {
   maxJumpRatio: 0.30,
 
   /* Yedek: bulut hizmeti uzun sure veri getirmezse (veya Firebase fiyati
-   * bayat kalirsa) TV dogrudan Harem Socket.IO'ya baglanip CANLI fiyati
-   * kendisi cekir. Bu DEGER YALNIZ ekranda gosterilir; Firebase'e YAZILMAZ.
-   * Hibrit model: Firebase birincil, Harem yedek. true/false. */
+   * bayat kalirsa) TV ve Admin kontrollü biçimde Harem Socket.IO yedeğine
+   * geçer. Bulut akışı geri geldiğinde yedek otomatik olarak kapatılır.
+   * Hibrit model: Firebase Cloud Run birincil, Harem tarayıcı yedektir. */
   allowBrowserFallback: true,
+
+  /* Yedek akış periyodik güncellik kontrol aralığı (ms) */
+  fallbackCheckIntervalMs: 10000,
 
   /* Marka */
   brandName: "ALTUĞ KUYUMCULUK"

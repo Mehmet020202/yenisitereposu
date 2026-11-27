@@ -92,6 +92,10 @@ altug-kuyumculuk/
 │   └── storage.rules        → reklam/logo görselleri
 ├── tests/run-tests.js       → 19 motor/doğrulama/Harem eşleme testi
 ├── tests/db-layer-tests.js  → 9 SSE/REST veri katmanı testi
+├── tests/price-ingestion-tests.js     → 20 bulut fiyat toplama testi (çevrimdışı)
+├── tests/websocket-reconnect-tests.js → 9 bağlantı/toparlanma testi (çevrimdışı)
+├── tests/price-validation-tests.js    → 31 doğrulama/MAX_JUMP güvenlik testi (çevrimdışı)
+├── tests/fallback-architecture-tests.js → 7 bulut/tarayıcı yedek mimari testi (çevrimdışı)
 ├── firebase.json            → Hosting + rules + /tv /admin rewrite
 └── .env.example             → secret ŞABLOLARI (gerçek değerler PC'de TUTULMAZ)
 ```
@@ -252,8 +256,14 @@ Gerekli: Google Cloud hesabı (firebasewith aynı proje önerilir).
 | — | **Gerçek Toshiba cihazında test** | ❌ **YAPILMADI.** Kod ES5 + eski SDK + savunmalı try/catch ile eski tarayıcıya göre yazıldı, ancak gerçek cihazda test edilmeden kesin uyumluluk iddia edilmez. |
 
 Ayrıca: `tests/run-tests.js` 19 motor/doğrulama/Harem eşleme testi,
-`tests/db-layer-tests.js` 9 SSE/REST veri katmanı testi içerir.
-Bu testler Firebase Rules veya gerçek Cloud Run dağıtımını doğrulamaz.
+`tests/db-layer-tests.js` 9 SSE/REST veri katmanı testi,
+`tests/price-ingestion-tests.js` 20 bulut fiyat toplama testi,
+`tests/websocket-reconnect-tests.js` 9 bağlantı/toparlanma testi,
+`tests/price-validation-tests.js` 31 doğrulama/MAX_JUMP güvenlik testi
+ve `tests/fallback-architecture-tests.js` 7 bulut/tarayıcı yedek mimari testi içerir.
+Bu testlerin hiçbiri gerçek Firebase, Harem bağlantısı veya Cloud Run
+dağıtımı açmaz; socket.io ve Firebase yazıcısı sahte (in-memory) modüllerle
+değiştirilir. Firebase Rules veya gerçek dağıtım bu testlerle doğrulanmaz.
 `public/tests.html` tarayıcıda aynı senaryoların koşumunu gösterir.
 
 ---
@@ -295,7 +305,8 @@ sahte polling mimarisi satılmaz.)
 - ✅ Sayfa yenilemeden anlık senkronizasyon (RTDB SSE akışı + REST yedek)
 - ✅ Veri doğrulama + son geçerli fiyat koruma + "güncel değil" uyarısı
 - ✅ Security Rules (TV okar, admin yazar, bulut sadece fiyat yazar)
-- ✅ Otomatik testler yazıldı ve geçirildi (19/19 + 9/9 DB katmanı)
+- ✅ Otomatik testler yazıldı ve geçirildi (19/19 + 9/9 DB + 20/20 bulut + 9/9 bağlantı + 7/7 yedek mimari)
+- ✅ Harem WebSocket: sessizlik algılama, artan beklemeli yeniden bağlanma, SIGTERM temizliği
 - ✅ Harem gerçek mesaj şeması: **CANLI probe ile doğrulandı** (`meta.time` + `data.{ALTIN,USDTRY,EURTRY}`)
 - ⚠ Test 7 (site kapalıyken güncelleme): **dağıtım sonrası Cloud Run loguyla kanıtlanmalı**
 - ❌ Gerçek Toshiba tarayıcı testi: **yapılmadı; uyumluluk iddiası yoktur**

@@ -194,14 +194,16 @@
   /* ---------- ABONELIKLER ---------- */
   function subscribeAll() {
     AppDb.subscribe("marketPrices", function (v) {
-      /* Tazelik korumasi: REST poll'un BAYAT degeri, canli Harem yedeginin
-       * uzerine yazilmaz (updatedAt karsilastirmasi). */
       if (v) {
-        var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
-        var inc = v.updatedAt ? v.updatedAt : 0;
-        if (inc >= cur) { state.market = v; }
+        if (fallbackAdminMgr) {
+          fallbackAdminMgr.onCloudMarket(v);
+        } else {
+          var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
+          var inc = v.updatedAt ? v.updatedAt : 0;
+          if (inc >= cur) { state.market = v; }
+          renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
+        }
       }
-      renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
     });
     AppDb.subscribe("settings", function (v) { state.settings = v || {}; syncSettingsUi(); try { renderThemesSection(); } catch (e) {} });
     AppDb.subscribe("products", function (v) { state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); });
@@ -220,162 +222,32 @@
     AppDb.subscribe("operationLogs", function (v) { state.logs = v || {}; renderLogs(); });
   }
 
-  /* ---------- CANLI HAREM YEDEGI (tarayici dogrudan socket) ----------
-   * Firebase marketPrices bayat oldugunda (bulut ingestion calismiyor) admin
-   * dogrudan Harem socket'e baglanir; gosterir ve yetkili oturumla yazar. */
-  var haremAdminSocket = null, haremAdminRetryMs = 5000, haremAdminTimer = null;
-  var haremAdminEventTime = 0;
-  var haremAdminLastEventAt = 0;
-  var haremAdminSilenceLimitMs = 5 * 60 * 1000;
-  var haremAdminWatchdogTimer = null;
+  /* ---------- KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------
+   * Cloud Run ana fiyat kaynağıdır. Admin tarayıcı yedeği her açılışta BAŞLAMAZ.
+   * Yalnızca bulut fiyat akışı staleLimitMs (3 dk) boyunca güncellenmediğinde
+   * açılır; Cloud Run tekrar sağlıklı olduğunda yedek soket derhal kapatılır. */
+  var fallbackAdminMgr = null;
+  var lastFbSyncAt = 0;
 
-  /* SDK'yi sirayla kaynaklardan yukle (biri engelliyse digeri denenir). */
-  function loadScriptAdminList(list, idx, onOk) {
-    if (idx >= list.length) { onOk(false); return; }
-    try {
-      var sc = document.createElement("script");
-      sc.src = list[idx];
-      sc.onload = function () { onOk(true); };
-      sc.onerror = function () { loadScriptAdminList(list, idx + 1, onOk); };
-      var head = document.head || document.getElementsByTagName("head")[0];
-      if (head) { head.appendChild(sc); } else { onOk(false); }
-    } catch (e) { onOk(false); }
-  }
-
-  function scheduleHaremAdminRetry() {
-    if (haremAdminTimer) { return; }
-    haremAdminTimer = setTimeout(function () {
-      haremAdminTimer = null;
-      maybeStartHaremFallback();
-    }, haremAdminRetryMs);
-    haremAdminRetryMs = Math.min(haremAdminRetryMs * 2, 60000);
-  }
-
-  function startHaremAdminWatchdog() {
-    if (haremAdminWatchdogTimer) { return; }
-    haremAdminWatchdogTimer = setInterval(function () {
-      var socket = haremAdminSocket;
-      if (!socket || !socket.connected ||
-          !PriceFormatter.isFeedSilent(haremAdminLastEventAt, Date.now(),
-            haremAdminSilenceLimitMs)) { return; }
-      if (window.console && console.warn) {
-        console.warn("Harem admin akisi sessiz; baglanti yenileniyor");
-      }
-      haremAdminSocket = null;
-      haremAdminLastEventAt = Date.now();
-      haremAdminSilenceLimitMs = Math.min(haremAdminSilenceLimitMs * 2, 30 * 60 * 1000);
-      try { socket.close(); } catch (e) {}
-      scheduleHaremAdminRetry();
-    }, 30000);
-  }
-
-  /* Polling once, WebSocket'e yukseltilir: WebSocket'i olmayan eski
-   * tarayicilarda da canli yedek calisir (onceden yalniz websocket idi). */
-  var haremAdminUsePolling = false;
-
-  function connectHaremAdmin() {
-    if (typeof window.io !== "function") { return false; }
-    if (haremAdminSocket) { return true; }
-    try {
-      haremAdminSocket = window.io("https://socket.haremaltin.com", {
-        transports: [haremAdminUsePolling ? "polling" : "websocket"],
-        upgrade: true,
-        reconnection: true,
-        reconnectionDelay: 2000,
-        reconnectionDelayMax: 30000,
-        timeout: 20000,
-        forceNew: true
-      });
-      var socket = haremAdminSocket;
-      startHaremAdminWatchdog();
-      socket.on("price_changed", function (payload) {
-        if (haremAdminSocket === socket) { applyHaremPayload(payload); }
-      });
-      socket.on("connect", function () {
-        if (haremAdminSocket !== socket) { return; }
-        haremAdminRetryMs = 5000;
-        haremAdminLastEventAt = Date.now();
-        try {
-          socket.emit("subscribe", ["ALTIN", "USDTRY", "EURTRY"]);
-          setTimeout(function () { try { if (haremAdminSocket === socket) { socket.emit("subscribe", { symbols: ["ALTIN", "USDTRY", "EURTRY"] }); } } catch (e) {} }, 1500);
-          setTimeout(function () { try { if (haremAdminSocket === socket) { socket.emit("join", ["ALTIN", "USDTRY", "EURTRY"]); } } catch (e) {} }, 3000);
-        } catch (e) {}
-      });
-      socket.on("disconnect", function () {
-        if (haremAdminSocket === socket) { scheduleHaremAdminRetry(); }
-      });
-      /* WebSocket yoksa/engellendiyse polling denenir; o da olmazsa
-       * artan bekleme ile yeniden denenir. */
-      socket.on("connect_error", function () {
-        if (haremAdminSocket !== socket) { return; }
-        haremAdminSocket = null;
-        try { socket.close(); } catch (e) {}
-        haremAdminUsePolling = !haremAdminUsePolling;
-        scheduleHaremAdminRetry();
-      });
-      return true;
-    } catch (e) { haremAdminSocket = null; return false; }
-  }
-  function applyHaremPayload(res) {
-    try {
-      if (!res || !res.data) { return; }
-      var MAPF = { ALTIN: ["hasBuy", "hasSell"], USDTRY: ["usdBuy", "usdSell"], EURTRY: ["eurBuy", "eurSell"] };
-      var out = {}, sym, rec, b, s;
-      for (sym in MAPF) {
-        if (!MAPF.hasOwnProperty(sym)) { continue; }
-        rec = res.data[sym];
-        if (!rec || typeof rec !== "object") { continue; }
-        b = PriceValidator.toNumber(rec.alis);
-        s = PriceValidator.toNumber(rec.satis);
-        if (isFinite(b) && b > 0) { out[MAPF[sym][0]] = b; }
-        if (isFinite(s) && s > 0) { out[MAPF[sym][1]] = s; }
-        if (rec.dir && typeof rec.dir === "object") {
-          if (rec.dir.alis_dir === "up" || rec.dir.alis_dir === "down") { out[MAPF[sym][0] + "Dir"] = rec.dir.alis_dir; }
-          if (rec.dir.satis_dir === "up" || rec.dir.satis_dir === "down") { out[MAPF[sym][1] + "Dir"] = rec.dir.satis_dir; }
-        }
-      }
-      if (!out.hasBuy && !out.usdBuy) { return; }
-      var receivedAt = Date.now();
-      haremAdminLastEventAt = receivedAt;
-      haremAdminSilenceLimitMs = 5 * 60 * 1000;
-      var sourceTime = res.meta && isFinite(Number(res.meta.time))
-        ? Number(res.meta.time) : 0;
-      var t = PriceFormatter.normalizeMarketTime(sourceTime, receivedAt,
-        (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000);
-      if (haremAdminEventTime && t < haremAdminEventTime) { return; }
-      if (!PriceFormatter.freshnessInfo(t, receivedAt,
-          (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000).fresh) { return; }
-      haremAdminEventTime = Math.max(haremAdminEventTime, t);
-      var merged = {}, k;
-      if (state.market) { for (k in state.market) { if (state.market.hasOwnProperty(k)) { merged[k] = state.market[k]; } } }
-      for (k in out) { if (out.hasOwnProperty(k)) { merged[k] = out[k]; } }
-      merged.updatedAt = receivedAt;
-      merged.marketTime = t;
-      merged.receivedAt = receivedAt;
-      merged.source = "harem-live";
-      state.market = merged;
-      renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
-
-      /* Canli fiyati Firebase'e de senkronize et (bulut servisi kapaliysa admin paneli besler) */
-      syncLivePriceToFirebase(out, receivedAt, t);
-    } catch (e) {}
-  }
-    var lastFbSyncAt = 0;
-  function syncLivePriceToFirebase(payload, updatedAt, marketTime) {
+  function syncFallbackToFirebase(payload) {
     try {
       if (!state.me || !state.me.uid) { return; }
-      if (Date.now() - lastFbSyncAt < 15000) { return; } // En fazla 15 sn'de bir yaz
+      /* Cloud Run sağlıklı/taze ise Firebase'e ASLA yazma! */
+      if (fallbackAdminMgr && fallbackAdminMgr.isCloudFresh()) { return; }
+      /* En fazla 15 sn'de bir yaz */
+      if (Date.now() - lastFbSyncAt < 15000) { return; }
       lastFbSyncAt = Date.now();
+
       var fbPayload = {
-        updatedAt: updatedAt,
-        marketTime: marketTime,
-        source: "admin-live-sync"
+        updatedAt: payload.updatedAt || Date.now(),
+        marketTime: payload.marketTime || Date.now(),
+        source: "browser-fallback"
       };
       var priceFields = ["hasBuy", "hasSell", "usdBuy", "usdSell", "eurBuy", "eurSell"];
       var i, field;
       for (i = 0; i < priceFields.length; i++) {
         field = priceFields[i];
-        if (typeof payload[field] === "number" && isFinite(payload[field]) && payload[field] > 0) {
+        if (typeof payload[field] === "number" && Number.isFinite(payload[field]) && payload[field] > 0) {
           fbPayload[field] = payload[field];
         }
       }
@@ -385,26 +257,39 @@
       if (payload.usdSellDir) { fbPayload.usdSellDir = payload.usdSellDir; }
       if (payload.eurBuyDir) { fbPayload.eurBuyDir = payload.eurBuyDir; }
       if (payload.eurSellDir) { fbPayload.eurSellDir = payload.eurSellDir; }
+
       AppDb.update("marketPrices", fbPayload, function (err) {
         if (!err) {
-          AppDb.update("connectionStatus", { harem: "connected", note: "admin paneli canli akisi", at: Date.now() });
-        } else if (window.console && console.error) {
-          console.error("Harem canlı fiyatı Firebase'e yazılamadı: " + err.message);
+          AppDb.update("connectionStatus", {
+            harem: "connected",
+            note: "tarayıcı yedek akışı (bulut bayat)",
+            at: Date.now()
+          });
         }
       });
     } catch (e) {}
   }
 
-  function maybeStartHaremFallback() {
+  function initAdminFallbackManager() {
+    if (typeof FallbackManager === "undefined") { return; }
     var cfg = window.APP_CONFIG || {};
-    if (cfg.allowBrowserFallback !== true) { return; }
-    if (connectHaremAdmin()) { return; }
-    loadScriptAdminList([
-      "js/lib/socket.io.min.js",
-      "https://cdn.socket.io/4.4.1/socket.io.min.js",
-      "https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.min.js"
-    ], 0, function () {
-      if (!connectHaremAdmin()) { scheduleHaremAdminRetry(); }
+    fallbackAdminMgr = FallbackManager.create({
+      role: "admin",
+      allowFallback: cfg.allowBrowserFallback !== false,
+      staleLimitMs: cfg.staleLimitMs || 180000,
+      checkIntervalMs: cfg.fallbackCheckIntervalMs || 10000,
+      onPrice: function (market, source) {
+        state.market = market;
+        renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
+        /* SADECE Cloud Run bayat ise ve tarayıcı yedeği etkinse kontrollü Firebase senkronizasyonu */
+        if (source === "browser-fallback") {
+          syncFallbackToFirebase(market);
+        }
+      },
+      onStatus: function (statusInfo) {
+        renderOverview();
+        renderConn();
+      }
     });
   }
 
@@ -454,7 +339,10 @@
     setTxt("mk-eur-sell", fmt(state.market.eurSell));
     var marketTime = state.market.marketTime || state.market.updatedAt;
     setTxt("mk-updated", marketTime ? PriceFormatter.formatDateTime(marketTime) : "-");
-    setTxt("mk-source", state.market.source || "-");
+    var srcTxt = state.market.source === "harem" ? "Cloud Run (Ana Kaynak)"
+      : (state.market.source === "browser-fallback" ? "Tarayıcı Yedeği (Harem)"
+      : (state.market.source || "-"));
+    setTxt("mk-source", srcTxt);
     /* musteriler ekraninda hesaplanan (ilk aktif urun bazli karsilastirma) */
     var calcTxt = "-";
     if (state.market.hasBuy) {
@@ -1282,10 +1170,27 @@
   /* ---------- MAIN ---------- */
   function main() {
     requireAuth(function () {
+      initAdminFallbackManager();
       try { setupMenu(); } catch (e) {}
       try { subscribeAll(); } catch (e) { toast("Abonelık hatası: " + e.message); }
 
-      try { maybeStartHaremFallback(); } catch (e) {}
+      /* Fallback manager: Cloud Run fiyatı taze ise Harem bağlantısı AÇILMAZ.
+       * Yalnızca bulut fiyatı bayatlarsa kontrollü olarak başlar. */
+      try {
+        if (fallbackAdminMgr) {
+          fallbackAdminMgr.startCheckLoop();
+        }
+      } catch (e) {}
+      try {
+        if (typeof window !== "undefined" && window.addEventListener) {
+          window.addEventListener("beforeunload", function () {
+            if (fallbackAdminMgr) { fallbackAdminMgr.destroy(); }
+          });
+          window.addEventListener("pagehide", function () {
+            if (fallbackAdminMgr) { fallbackAdminMgr.destroy(); }
+          });
+        }
+      } catch (e) {}
       byId("btn-logout").onclick = function () {
         /* PostHog oturum kimligini sifirla: sonraki kullaniciya karismasin. */
         try { if (window.AppAnalytics) { window.AppAnalytics.reset(); } } catch (e) {}
