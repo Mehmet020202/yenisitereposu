@@ -18,6 +18,7 @@
     status: {},
     branding: {},
     rootAdminUid: null,
+    rootAdminErr: null,
     logs: {}
   };
 
@@ -151,9 +152,12 @@
       document.body.appendChild(el);
       document.body.style.paddingBottom = "110px";
     }
+    var errDetail = state.rootAdminErr
+      ? "<br>Teknik detay: <code>" + escapeHtml(state.rootAdminErr) + "</code>"
+      : "";
     el.innerHTML = "<b>Yazma yetkisi yok - yaptiginiz degisiklikler KAYDEDILMIYOR.</b><br>" +
       "Giris yapan hesabin UID: <code>" + escapeHtml(uid) + "</code> &nbsp;|&nbsp; " +
-      "admins/rootAdminUid: <code>" + escapeHtml(root || "ATANMAMIS") + "</code><br>" +
+      "admins/rootAdminUid: <code>" + escapeHtml(root || "ATANMAMIS") + "</code>" + errDetail + "<br>" +
       "Duzeltme: Firebase Console &gt; Realtime Database &gt; admins &gt; rootAdminUid " +
       "degerini yukaridaki UID yapin, sonra bu sayfayi yenileyin.";
   }
@@ -230,12 +234,15 @@
     AppDb.subscribe("advertisements", function (v) { state.ads = v || {}; renderAds(); renderOverview(); });
     AppDb.subscribe("connectionStatus", function (v) { state.status = v || {}; renderConn(); renderOverview(); });
     AppDb.subscribe("branding", function (v) { state.branding = v || {}; syncBrandingUi(); });
-    AppDb.subscribe("admins/rootAdminUid", function (v) {
-      state.rootAdminUid = v;
+    AppDb.subscribe("admins/rootAdminUid", function (v, err) {
+      state.rootAdminErr = err ? (err.message || String(err)) : null;
+      if (!err || !state.rootAdminUid) {
+        state.rootAdminUid = v;
+      }
       var el = byId("admin-uid-current");
-      if (el) { el.innerHTML = v ? escapeHtml(v) : "ATANMAMIS"; }
+      if (el) { el.innerHTML = state.rootAdminUid ? escapeHtml(state.rootAdminUid) : "ATANMAMIS"; }
       var inp = byId("admin-uid-input");
-      if (inp && v && !inp.value) { inp.value = v; }
+      if (inp && state.rootAdminUid && !inp.value) { inp.value = state.rootAdminUid; }
       try { updatePermBanner(); } catch (e) {}
     });
     AppDb.subscribe("operationLogs", function (v) { state.logs = v || {}; renderLogs(); });
@@ -1234,9 +1241,15 @@
   function renderDataCenterStatus() {
     var box = byId("dc-status-box");
     if (!box) { return; }
-    var activeDc = (typeof FallbackManager !== "undefined" && FallbackManager.normalizeDataCenter)
+    var activeDc = (fallbackAdminMgr && fallbackAdminMgr.getDataCenter)
+      ? fallbackAdminMgr.getDataCenter()
+      : ((typeof FallbackManager !== "undefined" && FallbackManager.normalizeDataCenter)
+        ? FallbackManager.normalizeDataCenter(state.settings && state.settings.priceDataCenter)
+        : "harem");
+    var savedDc = (typeof FallbackManager !== "undefined" && FallbackManager.normalizeDataCenter)
       ? FallbackManager.normalizeDataCenter(state.settings && state.settings.priceDataCenter)
       : "harem";
+    var selectedRadioDc = getSelectedDcRadio();
     var info = (typeof FallbackManager !== "undefined" && FallbackManager.getDataCenterInfo)
       ? FallbackManager.getDataCenterInfo(activeDc)
       : { label: activeDc, type: "websocket" };
@@ -1250,14 +1263,30 @@
     var freqLine = activeDc === "canlidoviz"
       ? (" &middot; Güncelleme sıklığı: <b>" + (parseInt(state.settings && state.settings.canlidovizIntervalSec, 10) || 60) + " sn</b>")
       : "";
+    var unsavedHint = (dcUserDirty && selectedRadioDc !== savedDc)
+      ? "<br><span style='color:#d68910'><b>Kaydedilmemiş seçim</b> — tüm cihazlara uygulamak için UYGULA VE KAYDET'e basın.</span>"
+      : "";
+    var lastErr = (fallbackAdminMgr && fallbackAdminMgr.getLastError) ? fallbackAdminMgr.getLastError() : "";
+    var errLine = lastErr
+      ? ("<br><span style='color:#b3261e'><b>Hata:</b> " + escapeHtml(lastErr) + "</span>")
+      : "";
+    var activeProv = (fallbackAdminMgr && fallbackAdminMgr.getActiveProvider) ? fallbackAdminMgr.getActiveProvider() : activeDc;
+    var failoverHint = "";
+    if (activeProv && activeProv !== activeDc) {
+      var fpInfo = (typeof FallbackManager !== "undefined" && FallbackManager.getDataCenterInfo)
+        ? FallbackManager.getDataCenterInfo(activeProv)
+        : { label: activeProv };
+      failoverHint = " <span style='color:#155a8a'>(Otomatik yedek aktif: " + escapeHtml(fpInfo.label) + ")</span>";
+    }
 
     box.innerHTML =
-      "Aktif Veri Merkezi: <b>" + escapeHtml(info.label) + "</b>" + freqLine + "<br>" +
+      "Aktif Veri Merkezi: <b>" + escapeHtml(info.label) + "</b>" + failoverHint + freqLine + "<br>" +
       "Durum: <b>" + escapeHtml(connLabel) + "</b> &middot; Son güncelleme: <b>" +
       escapeHtml(marketTime ? PriceFormatter.formatDateTime(marketTime) : "-") + "</b><br>" +
       "HAS: <b>" + escapeHtml(fmt(state.market.hasBuy) + " / " + fmt(state.market.hasSell)) + "</b> &middot; " +
       "USD: <b>" + escapeHtml(fmt(state.market.usdBuy) + " / " + fmt(state.market.usdSell)) + "</b> &middot; " +
-      "EUR: <b>" + escapeHtml(fmt(state.market.eurBuy) + " / " + fmt(state.market.eurSell)) + "</b>";
+      "EUR: <b>" + escapeHtml(fmt(state.market.eurBuy) + " / " + fmt(state.market.eurSell)) + "</b>" +
+      unsavedHint + errLine;
   }
 
   function saveDataCenterSettings() {
@@ -1271,6 +1300,15 @@
       ? FallbackManager.getDataCenterInfo(selectedDc)
       : { label: selectedDc };
 
+    lastFbSyncAt = 0; /* Yeni veri merkezinden gelen ilk fiyat Firebase'e hemen yazilsin */
+    if (fallbackAdminMgr) {
+      fallbackAdminMgr.setDataCenter(selectedDc, {
+        pollIntervalSec: validInt,
+        forceTakeover: true
+      });
+    }
+    renderDataCenterStatus();
+
     dbWrite("update", "settings", {
       priceDataCenter: selectedDc,
       canlidovizIntervalSec: validInt
@@ -1278,13 +1316,6 @@
       dcUserDirty = false;
       state.settings.priceDataCenter = selectedDc;
       state.settings.canlidovizIntervalSec = validInt;
-      lastFbSyncAt = 0; /* Yeni veri merkezinden gelen ilk fiyat Firebase'e hemen yazilsin */
-      if (fallbackAdminMgr) {
-        fallbackAdminMgr.setDataCenter(selectedDc, {
-          pollIntervalSec: validInt,
-          forceTakeover: true
-        });
-      }
       syncDataCenterUi(true);
       renderOverview();
       renderMarket();
@@ -1295,10 +1326,22 @@
 
   function triggerDataCenterFetchNow() {
     if (!fallbackAdminMgr) { toast("Veri yoneticisi hazir degil"); return; }
+    var selectedDc = getSelectedDcRadio();
+    var intEl = byId("dc-interval-input");
+    var rawInt = parseInt(intEl ? intEl.value : "60", 10);
+    var validInt = (isFinite(rawInt) && rawInt >= 5) ? Math.min(3600, rawInt) : 60;
+    if (intEl) { intEl.value = String(validInt); }
+    var info = (typeof FallbackManager !== "undefined" && FallbackManager.getDataCenterInfo)
+      ? FallbackManager.getDataCenterInfo(selectedDc)
+      : { label: selectedDc };
     lastFbSyncAt = 0;
+    fallbackAdminMgr.setDataCenter(selectedDc, {
+      pollIntervalSec: validInt,
+      forceTakeover: true
+    });
     fallbackAdminMgr.triggerFetchNow();
     renderDataCenterStatus();
-    toast("Secili veri merkezinden anlik veri isteniyor...");
+    toast(info.label + " kaynağından anlık veri isteniyor...");
   }
 
   function bindDataCenterSection() {
@@ -1308,6 +1351,7 @@
       radios[i].onchange = function () {
         dcUserDirty = true;
         updateDcCardHighlight(this.value);
+        saveDataCenterSettings();
       };
     }
     var btnSave = byId("btn-save-datacenter");

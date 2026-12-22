@@ -302,6 +302,9 @@ var FallbackManager = (function () {
 
     /* Seçili veri merkezi durumu */
     var selectedDataCenter = normalizeDataCenter(options.dataCenter || "harem");
+    var activeProvider = selectedDataCenter;
+    var FAILOVER_ORDER = ["harem", "altin_app", "anlik_altin", "canlidoviz"];
+    var consecutiveErrors = 0;
     var canlidovizIntervalSec = Math.max(5, Math.min(3600, parseInt(options.canlidovizIntervalSec, 10) || 60));
 
     /* Durum Değişkenleri */
@@ -316,6 +319,8 @@ var FallbackManager = (function () {
     var retryTimer = null;
     var retryDelayMs = 2000;
     var lastEventTime = 0;
+    var lastError = "";
+    var onVisibilityChange = null;
     var isDestroyed = false;
 
     /* Lider Sekme Kontrolü (aynı tarayıcıda çoklu sekme açıldığında gereksiz soketleri önler) */
@@ -352,7 +357,7 @@ var FallbackManager = (function () {
       if (socket && (socketState === "connected" || socketState === "connecting")) {
         return false;
       }
-      if (httpPollTimer && selectedDataCenter === "canlidoviz") {
+      if (httpPollTimer && activeProvider === "canlidoviz") {
         return false;
       }
       if (!ignoreLeader && isLeaderActive(now)) {
@@ -402,8 +407,9 @@ var FallbackManager = (function () {
       onStatus({
         source: activeSource,
         socket: socketState,
-        provider: selectedDataCenter,
-        reason: reason || "stopped"
+        provider: activeProvider,
+        reason: reason || "stopped",
+        error: lastError
       });
     }
 
@@ -440,13 +446,14 @@ var FallbackManager = (function () {
 
         prevB = currentMarket ? currentMarket[p.buy] : null;
         prevS = currentMarket ? currentMarket[p.sell] : null;
+        var prevIsFresh = currentMarket && isFiniteNum(currentMarket.updatedAt) && (now - currentMarket.updatedAt < staleLimitMs);
 
-        /* Veri merkezi değişiminde sıçrama korumasını koru ama geçerli veriyi doğrula */
+        /* Bayatlamış eski fiyatlara karşı sıçrama engeli uygulama (yine de >0, isFinite ve alis<=satis zorunlu) */
         bOk = false;
         sOk = false;
         if (isFiniteNum(b) && b > 0) {
           if (typeof PriceValidator !== "undefined" && PriceValidator.validatePrice) {
-            vRes = PriceValidator.validatePrice(b, prevB, maxJump);
+            vRes = PriceValidator.validatePrice(b, prevIsFresh ? prevB : null, maxJump);
             bOk = !!(vRes && vRes.ok);
           } else {
             bOk = true;
@@ -454,7 +461,7 @@ var FallbackManager = (function () {
         }
         if (isFiniteNum(s) && s > 0) {
           if (typeof PriceValidator !== "undefined" && PriceValidator.validatePrice) {
-            vRes = PriceValidator.validatePrice(s, prevS, maxJump);
+            vRes = PriceValidator.validatePrice(s, prevIsFresh ? prevS : null, maxJump);
             sOk = !!(vRes && vRes.ok);
           } else {
             sOk = true;
@@ -507,16 +514,19 @@ var FallbackManager = (function () {
       merged.marketTime = t;
       merged.receivedAt = now;
       merged.source = "browser-fallback";
-      merged.provider = normalizeDataCenter(providerId || selectedDataCenter);
+      merged.provider = normalizeDataCenter(providerId || activeProvider);
 
       currentMarket = merged;
       activeSource = "browser-fallback";
+      lastError = "";
+      consecutiveErrors = 0;
 
       onPrice(merged, "browser-fallback");
       onStatus({
         source: activeSource,
         socket: socketState,
-        provider: merged.provider
+        provider: merged.provider,
+        error: lastError
       });
     }
 
@@ -557,13 +567,28 @@ var FallbackManager = (function () {
       commitNormalizedPrices(rawFields, rawDirs, rawMetaTime, "harem");
     }
 
+    /* Ardışık bağlantı hatasında otomatik sonraki veri merkezine geç */
+    function handleProviderFailure(reason, errMsg) {
+      lastError = errMsg || "Bağlantı hatası";
+      consecutiveErrors++;
+      if (consecutiveErrors >= 2) {
+        var idx = FAILOVER_ORDER.indexOf(activeProvider);
+        var nextProvider = FAILOVER_ORDER[(idx >= 0 ? idx + 1 : 0) % FAILOVER_ORDER.length];
+        activeProvider = nextProvider;
+        consecutiveErrors = 0;
+        retryDelayMs = 1000;
+      }
+      stopFallback(reason || "connect_error");
+      scheduleRetry();
+    }
+
     /* Lider kalp atışını başlat */
     function startLeaderHeartbeat(checkFn) {
       if (leaderHeartbeatTimer) {
         clearInterval(leaderHeartbeatTimer);
       }
       leaderHeartbeatTimer = setInterval(function () {
-        if (checkFn()) {
+        if (checkFn() && (typeof document === "undefined" || !document.hidden)) {
           claimLeadership(Date.now());
         }
       }, 5000);
@@ -587,10 +612,12 @@ var FallbackManager = (function () {
         if (socket !== s) { return; }
         socketState = "connected";
         retryDelayMs = 2000;
+        lastError = "";
+        consecutiveErrors = 0;
         claimLeadership(Date.now());
         startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
         try { s.emit("subscribe", ["ALTIN", "USDTRY", "EURTRY"]); } catch (e) {}
-        onStatus({ source: activeSource, socket: socketState, provider: "harem" });
+        onStatus({ source: activeSource, socket: socketState, provider: "harem", error: lastError });
       });
 
       s.on("price_changed", function (data) {
@@ -607,10 +634,9 @@ var FallbackManager = (function () {
         scheduleRetry();
       });
 
-      s.on("connect_error", function () {
+      s.on("connect_error", function (err) {
         if (socket !== s) { return; }
-        stopFallback("connect_error");
-        scheduleRetry();
+        handleProviderFailure("connect_error", (err && err.message) ? String(err.message) : "Bağlantı hatası");
       });
     }
 
@@ -631,6 +657,8 @@ var FallbackManager = (function () {
         if (socket !== s) { return; }
         socketState = "connected";
         retryDelayMs = 2000;
+        lastError = "";
+        consecutiveErrors = 0;
         claimLeadership(Date.now());
         startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
         try {
@@ -644,11 +672,25 @@ var FallbackManager = (function () {
             m: false
           });
         } catch (e) {}
-        onStatus({ source: activeSource, socket: socketState, provider: "altin_app" });
+        /* Altın.app USD/EUR verisi gecikirse Canlı Döviz'den bir kerelik tazele */
+        var nowTs = Date.now();
+        var curFresh = currentMarket && isFiniteNum(currentMarket.updatedAt) &&
+          (nowTs - currentMarket.updatedAt < staleLimitMs) &&
+          isFiniteNum(currentMarket.usdBuy) && isFiniteNum(currentMarket.eurBuy);
+        if (!curFresh && typeof XMLHttpRequest !== "undefined") {
+          httpGetText("https://canlidoviz.com/doviz-kurlari/kapali-carsi", function (err, html) {
+            if (isDestroyed || activeProvider !== "altin_app" || err || !html) { return; }
+            var curFields = parseCanlidovizCurrenciesHtml(html);
+            if (curFields.usdBuy || curFields.usdSell || curFields.eurBuy || curFields.eurSell) {
+              commitNormalizedPrices(curFields, null, 0, "altin_app");
+            }
+          });
+        }
+        onStatus({ source: activeSource, socket: socketState, provider: "altin_app", error: lastError });
       });
 
       s.on("c", function (payload) {
-        if (socket !== s || selectedDataCenter !== "altin_app") { return; }
+        if (socket !== s || activeProvider !== "altin_app") { return; }
         try {
           var parsed = parseAltinAppPayload(payload);
           commitNormalizedPrices(parsed, null, 0, "altin_app");
@@ -661,10 +703,9 @@ var FallbackManager = (function () {
         scheduleRetry();
       });
 
-      s.on("connect_error", function () {
+      s.on("connect_error", function (err) {
         if (socket !== s) { return; }
-        stopFallback("connect_error");
-        scheduleRetry();
+        handleProviderFailure("connect_error", (err && err.message) ? String(err.message) : "Bağlantı hatası");
       });
     }
 
@@ -702,7 +743,7 @@ var FallbackManager = (function () {
     }
 
     function fetchCanlidovizOnce() {
-      if (isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+      if (isDestroyed || activeProvider !== "canlidoviz") { return; }
       socketState = "connecting";
       onStatus({ source: activeSource, socket: socketState, provider: "canlidoviz" });
 
@@ -712,19 +753,16 @@ var FallbackManager = (function () {
 
       function onPartDone() {
         pending--;
-        if (pending > 0 || isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+        if (pending > 0 || isDestroyed || activeProvider !== "canlidoviz") { return; }
         if (combined.hasBuy || combined.hasSell || combined.usdBuy || combined.usdSell || combined.eurBuy || combined.eurSell) {
           socketState = "connected";
+          lastError = "";
+          consecutiveErrors = 0;
           claimLeadership(Date.now());
           commitNormalizedPrices(combined, null, 0, "canlidoviz");
         } else {
           socketState = "disconnected";
-          onStatus({
-            source: activeSource,
-            socket: socketState,
-            provider: "canlidoviz",
-            reason: hasError ? "http_error" : "parse_error"
-          });
+          handleProviderFailure(hasError ? "http_error" : "parse_error", "HTTP/HTML veri çekme hatası");
         }
       }
 
@@ -753,10 +791,10 @@ var FallbackManager = (function () {
 
     function startCanlidovizPolling(now) {
       claimLeadership(now);
-      startLeaderHeartbeat(function () { return !!httpPollTimer && selectedDataCenter === "canlidoviz"; });
+      startLeaderHeartbeat(function () { return !!httpPollTimer && activeProvider === "canlidoviz"; });
       fetchCanlidovizOnce();
       httpPollTimer = setInterval(function () {
-        if (isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+        if (isDestroyed || activeProvider !== "canlidoviz") { return; }
         if (isCloudFreshForSelection(currentMarket, Date.now(), staleLimitMs, selectedDataCenter)) {
           stopFallback("cloud-recovered");
           return;
@@ -783,13 +821,15 @@ var FallbackManager = (function () {
         if (socket !== s) { return; }
         socketState = "connected";
         retryDelayMs = 2000;
+        lastError = "";
+        consecutiveErrors = 0;
         claimLeadership(Date.now());
         startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
-        onStatus({ source: activeSource, socket: socketState, provider: "anlik_altin" });
+        onStatus({ source: activeSource, socket: socketState, provider: "anlik_altin", error: lastError });
       });
 
       s.on("kapalicarsi", function (response) {
-        if (socket !== s || selectedDataCenter !== "anlik_altin") { return; }
+        if (socket !== s || activeProvider !== "anlik_altin") { return; }
         try {
           var parsed = parseAnlikAltinPayload(response);
           commitNormalizedPrices(parsed, null, 0, "anlik_altin");
@@ -802,10 +842,9 @@ var FallbackManager = (function () {
         scheduleRetry();
       });
 
-      s.on("connect_error", function () {
+      s.on("connect_error", function (err) {
         if (socket !== s) { return; }
-        stopFallback("connect_error");
-        scheduleRetry();
+        handleProviderFailure("connect_error", (err && err.message) ? String(err.message) : "Bağlantı hatası");
       });
     }
 
@@ -815,7 +854,7 @@ var FallbackManager = (function () {
       var now = typeof nowMs === "number" ? nowMs : Date.now();
       if (!canOpenFallbackConnection(now, ignoreLeader)) { return; }
 
-      if (selectedDataCenter === "canlidoviz") {
+      if (activeProvider === "canlidoviz") {
         startCanlidovizPolling(now);
         return;
       }
@@ -825,12 +864,12 @@ var FallbackManager = (function () {
 
       claimLeadership(now);
       socketState = "connecting";
-      onStatus({ source: activeSource, socket: socketState, provider: selectedDataCenter });
+      onStatus({ source: activeSource, socket: socketState, provider: activeProvider });
 
       try {
-        if (selectedDataCenter === "altin_app") {
+        if (activeProvider === "altin_app") {
           connectAltinAppSocket(ioFn);
-        } else if (selectedDataCenter === "anlik_altin") {
+        } else if (activeProvider === "anlik_altin") {
           connectAnlikAltinSocket(ioFn);
         } else {
           connectHaremSocket(ioFn);
@@ -879,11 +918,14 @@ var FallbackManager = (function () {
       if (!changed && !forceTakeover) { return; }
 
       selectedDataCenter = nextDc;
+      activeProvider = nextDc;
+      consecutiveErrors = 0;
       canlidovizIntervalSec = nextInterval;
       retryDelayMs = 2000;
 
       /* Farklı veri merkezleri arasında saat farkı yüzünden yeni veri reddedilmesin */
       lastEventTime = 0;
+      lastError = "";
 
       stopFallback("datacenter-changed");
       if (isCloudFreshForSelection(currentMarket, Date.now(), staleLimitMs, selectedDataCenter)) {
@@ -897,7 +939,9 @@ var FallbackManager = (function () {
     /* Şimdi Veri Çek (manuel tetikleme) */
     function triggerFetchNow() {
       if (isDestroyed) { return; }
-      if (selectedDataCenter === "canlidoviz") {
+      activeProvider = selectedDataCenter;
+      consecutiveErrors = 0;
+      if (activeProvider === "canlidoviz") {
         if (httpPollTimer) {
           fetchCanlidovizOnce();
         } else {
@@ -961,6 +1005,14 @@ var FallbackManager = (function () {
       checkTimer = setInterval(function () {
         try { checkFreshness(); } catch (e) {}
       }, checkIntervalMs);
+      if (!onVisibilityChange && typeof document !== "undefined" && document.addEventListener) {
+        onVisibilityChange = function () {
+          try {
+            if (!document.hidden && !isDestroyed) { checkFreshness(); }
+          } catch (e) {}
+        };
+        document.addEventListener("visibilitychange", onVisibilityChange);
+      }
     }
 
     function destroy() {
@@ -968,6 +1020,10 @@ var FallbackManager = (function () {
       if (checkTimer) {
         clearInterval(checkTimer);
         checkTimer = null;
+      }
+      if (onVisibilityChange && typeof document !== "undefined" && document.removeEventListener) {
+        try { document.removeEventListener("visibilitychange", onVisibilityChange); } catch (e) {}
+        onVisibilityChange = null;
       }
       stopFallback("destroyed");
     }
@@ -979,9 +1035,11 @@ var FallbackManager = (function () {
       isSocketActive: function () { return socketState === "connected" || socketState === "connecting" || !!httpPollTimer; },
       getSocketState: function () { return socketState; },
       getActiveSource: function () { return activeSource; },
+      getActiveProvider: function () { return activeProvider; },
       getDataCenter: function () { return selectedDataCenter; },
       getPollIntervalSec: function () { return canlidovizIntervalSec; },
       getCurrentMarket: function () { return currentMarket; },
+      getLastError: function () { return lastError; },
       setDataCenter: setDataCenter,
       triggerFetchNow: triggerFetchNow,
       onCloudMarket: onCloudMarket,

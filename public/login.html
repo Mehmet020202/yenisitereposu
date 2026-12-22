@@ -11,11 +11,15 @@
 <div class="login-card">
   <div class="login-brand">ALTUĞ KUYUMCULUK</div>
   <div class="login-sub">Yonetim Paneli</div>
-  <form id="login-form" autocomplete="off">
+  <form id="login-form" autocomplete="on">
     <label>E-posta</label>
-    <input type="text" id="login-email" autocapitalize="off" spellcheck="false">
+    <input type="text" id="login-email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false">
     <label>&#350;ifre</label>
-    <input type="password" id="login-pass">
+    <input type="password" id="login-pass" name="password" autocomplete="current-password">
+    <label class="login-remember" for="login-remember">
+      <input type="checkbox" id="login-remember" checked>
+      <span>Beni hat&#305;rla (oturumu a&#231;&#305;k tut)</span>
+    </label>
     <div id="login-error" class="login-error"></div>
     <button type="submit" id="login-btn">G&#304;R&#304;&#350; YAP</button>
   </form>
@@ -38,8 +42,24 @@
   }
   ready(function () {
     var form = document.getElementById("login-form");
+    var emailInput = document.getElementById("login-email");
+    var passInput = document.getElementById("login-pass");
+    var remBox = document.getElementById("login-remember");
     var errBox = document.getElementById("login-error");
     var btn = document.getElementById("login-btn");
+
+    /* Kayitli "Beni hatirla" tercihi ve e-postayi yukle (sifre ASLA localStorage'a yazilmaz) */
+    try {
+      var savedRem = AppDb.safeGet("altug_admin_remember");
+      var savedEmail = AppDb.safeGet("altug_admin_email");
+      if (savedRem === "0") {
+        if (remBox) { remBox.checked = false; }
+      } else {
+        if (remBox) { remBox.checked = true; }
+        if (savedEmail && emailInput) { emailInput.value = savedEmail; }
+      }
+    } catch (e) {}
+
     function showError(message) {
       var text = String(message || "");
       if (typeof errBox.textContent !== "undefined") { errBox.textContent = text; }
@@ -51,8 +71,9 @@
     form.onsubmit = function (ev) {
       ev.preventDefault();
       showError("");
-      var email = document.getElementById("login-email").value;
-      var pass = document.getElementById("login-pass").value;
+      var email = emailInput ? emailInput.value : "";
+      var pass = passInput ? passInput.value : "";
+      var remember = !!(remBox && remBox.checked);
       if (!email || !pass) {
         showError("E-posta ve şifre gerekli.");
         return;
@@ -61,13 +82,22 @@
       btn.innerHTML = "BA&#286;LANIYOR...";
       try {
         AppDb.login(email, pass, function () {
+          try {
+            if (remember) {
+              AppDb.safeSet("altug_admin_remember", "1");
+              AppDb.safeSet("altug_admin_email", email);
+            } else {
+              AppDb.safeSet("altug_admin_remember", "0");
+              try { window.localStorage.removeItem("altug_admin_email"); } catch (e2) {}
+            }
+          } catch (e) {}
           window.location.href = "admin.html";
         }, function (err) {
           btn.disabled = false;
           btn.innerHTML = "G&#304;R&#304;&#350; YAP";
           showError("Giriş başarısız: " +
             (err && err.message ? err.message : "Kullanıcı adı/şifre hatalı"));
-        });
+        }, remember);
       } catch (e) {
         btn.disabled = false;
         btn.innerHTML = "G&#304;R&#304;&#350; YAP";

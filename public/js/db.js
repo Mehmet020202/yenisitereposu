@@ -368,6 +368,17 @@ var AppDb = (function () {
     var cfg = (window.APP_CONFIG && window.APP_CONFIG.firebase) || {};
     return cfg.databaseURL || null;
   }
+  function extractRestError(xhr) {
+    try {
+      var raw = String((xhr && xhr.responseText) || "").replace(/^\s+|\s+$/g, "");
+      if (!raw) { return ""; }
+      try {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.error) { return String(parsed.error); }
+      } catch (e) {}
+      return raw.substring(0, 120);
+    } catch (e) { return ""; }
+  }
   function restGet(path, cb) {
     cb = cb || function () {};
     var base = restBase();
@@ -396,7 +407,7 @@ var AppDb = (function () {
           if (xhr.status >= 200 && xhr.status < 300) {
             try { finish(JSON.parse(xhr.responseText), null); }
             catch (e) { finish(null, new Error("Firebase REST yaniti JSON olarak okunamadi")); }
-          } else if (xhr.status === 401 && token && !retried && authSvc && authSvc.currentUser) {
+          } else if (xhr.status === 401 && !retried && authSvc && authSvc.currentUser) {
             try {
               authSvc.currentUser.getIdToken(true).then(function (freshToken) {
                 doFetch(freshToken, true);
@@ -405,7 +416,8 @@ var AppDb = (function () {
               });
             } catch (e) { finish(null, e); }
           } else {
-            finish(null, new Error("Firebase REST GET HTTP " + xhr.status));
+            var getErrDetail = extractRestError(xhr);
+            finish(null, new Error("Firebase REST GET HTTP " + xhr.status + (getErrDetail ? " (" + getErrDetail + ")" : "")));
           }
         };
         try { xhr.ontimeout = function () {
@@ -507,7 +519,10 @@ var AppDb = (function () {
                 if (freshToken) { send(freshToken, true); }
                 else { cb(new Error("Firebase kimlik belirteci yenilenemedi")); }
               }, true);
-            } else { fail(new Error("REST " + method + " HTTP " + xhr.status)); }
+            } else {
+              var sendErrDetail = extractRestError(xhr);
+              fail(new Error("REST " + method + " HTTP " + xhr.status + (sendErrDetail ? " (" + sendErrDetail + ")" : "")));
+            }
           }
         };
         try { xhr.ontimeout = function () { fail(new Error("REST " + method + " zaman asimi")); }; } catch (e) {}
@@ -535,17 +550,29 @@ var AppDb = (function () {
   function remove(path, cb) { restSend("DELETE", path, null, cb || function () {}); }
   function push(path, obj, cb) { restSend("POST", path, obj, cb || function () {}); }
 
-  /* E-posta/şifre ile yönetim girişi */
-  function login(email, pass, onSuccess, onError) {
+  /* E-posta/şifre ile yönetim girişi (remember: true/omitted -> LOCAL, false -> SESSION) */
+  function login(email, pass, onSuccess, onError, remember) {
     init();
     /* Once yeni SDK auth (v8 compat), sonra eski authWithPassword yedegi */
     if (authSvc && authSvc.signInWithEmailAndPassword) {
-      authSvc.signInWithEmailAndPassword(email, pass).then(function (cred) {
-        var u = (cred && cred.user) ? cred.user : cred;
-        if (onSuccess) { onSuccess({ uid: u ? u.uid : null, password: { email: email } }); }
-      }, function (err) {
-        if (onError) { onError(err); }
-      });
+      function doSignIn() {
+        authSvc.signInWithEmailAndPassword(email, pass).then(function (cred) {
+          var u = (cred && cred.user) ? cred.user : cred;
+          if (onSuccess) { onSuccess({ uid: u ? u.uid : null, password: { email: email } }); }
+        }, function (err) {
+          if (onError) { onError(err); }
+        });
+      }
+      if (authSvc.setPersistence && window.firebase && window.firebase.auth &&
+          window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence) {
+        var P = window.firebase.auth.Auth.Persistence;
+        var mode = (remember === false) ? P.SESSION : P.LOCAL;
+        try {
+          authSvc.setPersistence(mode).then(doSignIn, doSignIn);
+          return;
+        } catch (e) {}
+      }
+      doSignIn();
       return;
     }
     if (db && db.authWithPassword) {
