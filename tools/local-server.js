@@ -24,15 +24,21 @@ var MIME = {
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
-  ".ico": "image/x-icon"
+  ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json; charset=utf-8"
 };
 
 var server = http.createServer(function (req, res) {
-  var urlPath = decodeURIComponent(req.url.split("?")[0]);
+  var urlPath;
+  try {
+    urlPath = decodeURIComponent(req.url.split("?")[0]);
+  } catch (e) {
+    res.writeHead(400); res.end("400"); return;
+  }
   if (urlPath === "/") { urlPath = "/tv.html"; } /* Ana ekran: TV */
   var file = path.join(ROOT, path.normalize(urlPath));
   /* Klasor disina cikisi engelle (ust dizine tirmanma) */
-  if (file.indexOf(ROOT) !== 0) {
+  if (file !== ROOT && file.indexOf(ROOT + path.sep) !== 0) {
     res.writeHead(403); res.end("403"); return;
   }
   fs.readFile(file, function (err, buf) {

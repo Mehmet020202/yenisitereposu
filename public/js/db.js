@@ -320,7 +320,7 @@ var AppDb = (function () {
       if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
       streamToken(false, function (token, error) {
         if (stopped) { return; }
-        if (error || !token) { startPolling(); }
+        if (error) { startPolling(); }
         else { openStream(token); }
       });
       restGet(path, function (value, error) {
@@ -540,8 +540,9 @@ var AppDb = (function () {
     init();
     /* Once yeni SDK auth (v8 compat), sonra eski authWithPassword yedegi */
     if (authSvc && authSvc.signInWithEmailAndPassword) {
-      authSvc.signInWithEmailAndPassword(email, pass).then(function (user) {
-        if (onSuccess) { onSuccess({ uid: user.uid, password: { email: email } }); }
+      authSvc.signInWithEmailAndPassword(email, pass).then(function (cred) {
+        var u = (cred && cred.user) ? cred.user : cred;
+        if (onSuccess) { onSuccess({ uid: u ? u.uid : null, password: { email: email } }); }
       }, function (err) {
         if (onError) { onError(err); }
       });
@@ -556,9 +557,25 @@ var AppDb = (function () {
     }
     if (onError) { onError(new Error("Auth SDK yuklenemedi - CDN/yerel kopyayi kontrol edin")); }
   }
-  function logout() {
-    try { if (authSvc) { authSvc.signOut(); } } catch (e) {}
-    try { if (db) { db.unauth(); } } catch (e) {}
+  function logout(cb) {
+    var done = typeof cb === "function" ? cb : function () {};
+    var called = false;
+    function finish() {
+      if (called) { return; }
+      called = true;
+      try { if (db && db.unauth) { db.unauth(); } } catch (e) {}
+      done();
+    }
+    try {
+      if (authSvc && authSvc.signOut) {
+        var p = authSvc.signOut();
+        if (p && p.then) {
+          p.then(finish, finish);
+          return;
+        }
+      }
+    } catch (e) {}
+    finish();
   }
   function currentUser() {
     try {

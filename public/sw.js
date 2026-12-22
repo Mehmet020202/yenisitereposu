@@ -14,7 +14,7 @@
  * ===================================================================== */
 "use strict";
 
-var CACHE_NAME = "altug-pwa-v5";
+var CACHE_NAME = "altug-pwa-v6";
 
 /* Goreli yollar: site alt klasorde yayinlansa da (or. /site/) calisir. */
 var SHELL = [
@@ -30,6 +30,7 @@ var SHELL = [
   "js/price-validator.js",
   "js/price-engine.js",
   "js/price-formatter.js",
+  "js/fallback-manager.js",
   "js/db.js",
   "js/theme-registry.js",
   "js/theme-manager.js",

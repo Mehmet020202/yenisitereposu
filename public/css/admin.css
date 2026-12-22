@@ -339,3 +339,71 @@ html, body {
   .theme-card { float: none; width: 100%; margin-right: 0; }
   #theme-preview-stage.dev-mobile { width: 100%; }
 }
+
+/* ---------- VERI MERKEZI SECIMI (sec-datacenter) ---------- */
+.dc-list { margin: 14px 0 16px; max-width: 720px; }
+.dc-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border: 2px solid #d8dce8;
+  border-radius: 6px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  margin-top: 0 !important;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.dc-option:hover { border-color: #aeb6ca; background: #fafbfe; }
+.dc-option.dc-selected {
+  border-color: #e8c547;
+  background: #fffdf2;
+  box-shadow: 0 0 0 1px #e8c547;
+}
+.dc-option input[type="radio"] { margin: 0; flex-shrink: 0; width: 16px; height: 16px; cursor: pointer; }
+.dc-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: bold;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+.dc-num-ana { background: #1b1d26; color: #e8c547; }
+.dc-num-1 { background: #1d6fa5; }
+.dc-num-2 { background: #d68910; color: #1b1d26; }
+.dc-num-3 { background: #1e9e5a; }
+.dc-info { display: flex; flex-direction: column; min-width: 0; }
+.dc-title { font-size: 14px; font-weight: bold; color: #1b1d26; }
+.dc-sub { font-size: 12px; color: #667; margin-top: 3px; }
+.dc-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 2px 7px;
+  border-radius: 10px;
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0.4px;
+}
+.dc-badge-ana { background: #1b1d26; color: #e8c547; }
+.dc-badge-1 { background: #e3f1fb; color: #155a8a; }
+.dc-badge-2 { background: #fdf3e3; color: #8a5600; }
+.dc-badge-3 { background: #e4f7ec; color: #147a43; }
+.dc-actions { margin: 12px 0; }
+.dc-actions .btn { margin-right: 10px; }
+#dc-interval-input {
+  padding: 8px 10px;
+  border: 1px solid #c8ccd8;
+  border-radius: 3px;
+  font-size: 14px;
+  margin-right: 8px;
+}
+@media (max-width: 520px) {
+  .dc-actions .btn { display: block; width: 100%; margin: 0 0 8px; }
+}

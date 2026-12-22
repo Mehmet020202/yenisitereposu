@@ -153,7 +153,8 @@ var Theme2 = (function () {
     var body = byId("t2-products-body");
     if (body) {
       body.onclick = function (ev) {
-        var el = ev.target || window.event;
+        ev = ev || window.event;
+        var el = ev ? (ev.target || ev.srcElement) : null;
         while (el && el !== body && !(el.getAttribute && el.getAttribute("data-favpid"))) { el = el.parentNode; }
         if (!el || el === body) { return; }
         var pid = el.getAttribute("data-favpid");
@@ -211,7 +212,8 @@ var Theme2 = (function () {
     var il = byId("t2-iban-list");
     if (il) {
       il.onclick = function (ev) {
-        var el = ev.target || window.event;
+        ev = ev || window.event;
+        var el = ev ? (ev.target || ev.srcElement) : null;
         while (el && el !== il && !(el.getAttribute && el.getAttribute("data-iban"))) { el = el.parentNode; }
         if (!el || el === il) { return; }
         copyText(el.getAttribute("data-iban"), "IBAN panoya kopyaland\u0131");
@@ -300,11 +302,11 @@ var Theme2 = (function () {
 
   function renderBrand(state) {
     var b = state.branding || {};
-    var nameEl = byId("t2-brand-name"), logo = byId("t2-logo");
-    if (nameEl && b.name && nameEl.firstChild) { nameEl.firstChild.nodeValue = b.name; }
+    var logo = byId("t2-logo");
+    if (b.name) { setTxt("t2-brand-name", b.name); }
     if (logo) {
       if (b.logoUrl) { logo.src = b.logoUrl; logo.style.display = "block"; }
-      else { logo.style.display = "none"; }
+      else { logo.style.display = "none"; logo.removeAttribute("src"); }
     }
   }
 
@@ -343,7 +345,7 @@ var Theme2 = (function () {
       if (!rows[i].getAttribute("data-row")) {
         var hasBuySpan = rows[i].querySelector ? rows[i].querySelector(".t2-cur-buy") : null;
         rows[i].setAttribute("data-row", hasBuySpan ? "buy" : "sell");
-        buy = hasBuySpan ? "buy" : "sell";
+        buy = !!hasBuySpan;
       }
       rows[i].style.display = buy ? (mode !== "sell" ? "" : "none") : (mode !== "buy" ? "" : "none");
     }
@@ -572,7 +574,7 @@ var Theme2 = (function () {
 
     /* Urun kumesi degistiyse secenekleri yeniden uret (her poll'da degil). */
     var sig = "", i;
-    for (i = 0; i < list.length; i++) { sig += String(list[i]._id) + "|"; }
+    for (i = 0; i < list.length; i++) { sig += String(list[i]._id) + ":" + String(list[i].name || "") + "|"; }
     if (sig !== convSig) {
       convSig = sig;
       var opts = "";

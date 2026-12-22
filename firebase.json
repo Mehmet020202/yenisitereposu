@@ -1,7 +1,14 @@
 {
   "hosting": {
     "public": "public",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*.bak",
+      "**/*.monolith-bak",
+      "**/__*.html"
+    ],
     "rewrites": [
       { "source": "/tv", "destination": "/tv.html" },
       { "source": "/admin", "destination": "/admin.html" },

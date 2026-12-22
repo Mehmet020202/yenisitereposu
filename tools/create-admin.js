@@ -36,7 +36,7 @@ async function post(url, body) {
   var json = await res.json();
   if (!res.ok) {
     var e = new Error((json.error && json.error.message) || JSON.stringify(json));
-    e.status = res.statusCode;
+    e.status = res.status;
     throw e;
   }
   return json;

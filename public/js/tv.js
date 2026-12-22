@@ -23,6 +23,7 @@
   };
   var adIndex = 0;
   var adTimer = null;
+  var lastAdsSig = "";
   var lastProductCount = 0;
 
   function byId(id) { return document.getElementById(id); }
@@ -338,7 +339,7 @@
     if (bar) { bar.style.display = stale ? "block" : "none"; }
     var note = byId("tv-note");
     if (note && state.settings) {
-      note.firstChild && (note.firstChild.nodeValue = state.settings.tvNote || "");
+      setText("tv-note", state.settings.tvNote || "");
     }
   }
 
@@ -464,16 +465,35 @@
         renderAll();
       }
     }, pollMs);
-    AppDb.subscribe("settings", function (v) { state.settings = v || {}; renderAll(); }, pollMs);
+    AppDb.subscribe("settings", function (v) {
+      state.settings = v || {};
+      if (fallbackMgr && fallbackMgr.setDataCenter) {
+        fallbackMgr.setDataCenter(state.settings.priceDataCenter || "harem", {
+          pollIntervalSec: state.settings.canlidovizIntervalSec || 60
+        });
+      }
+      renderAll();
+    }, pollMs);
     AppDb.subscribe("products", function (v) { state.products = v || {}; renderAll(); }, pollMs);
     AppDb.subscribe("currencyAdjustments", function (v) { state.adjustments = v || {}; renderCurrencies(); renderTheme2(); }, pollMs);
-    AppDb.subscribe("advertisements", function (v) { state.ads = v || {}; startAdRotation(); }, pollMs);
+    AppDb.subscribe("advertisements", function (v) {
+      state.ads = v || {};
+      var sig = "";
+      try { sig = JSON.stringify(state.ads); } catch (e) { sig = String(Date.now()); }
+      if (sig !== lastAdsSig) {
+        lastAdsSig = sig;
+        startAdRotation();
+      }
+    }, pollMs);
     AppDb.subscribe("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
     AppDb.subscribe("branding", function (v) {
       state.branding = v || {};
       var logo = byId("tv-logo"), brand = byId("tv-brand-name");
-      if (logo && v && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
-      if (brand && v && v.name && brand.firstChild) { brand.firstChild.nodeValue = v.name; }
+      if (logo) {
+        if (v && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
+        else { logo.style.display = "none"; logo.removeAttribute("src"); }
+      }
+      if (brand && v && v.name) { setText("tv-brand-name", v.name); }
       renderTheme2();
     }, pollMs);
     /* Canlilik gostergesi 15 sn'de bir tazeligi yeniden kontrol etsin */

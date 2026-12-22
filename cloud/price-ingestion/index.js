@@ -31,6 +31,7 @@ const http = require("http");
 const { io } = require("socket.io-client");
 const HaremMap = require("./harem-map");
 const { mapPriceMessage, validateFieldPair } = HaremMap;
+const BackupProviders = require("./backup-providers");
 const fb = require("./firebase-writer");
 
 fb.validateConfig();
@@ -64,6 +65,10 @@ let haremSocket = null;
 let heartbeatTimer = null;
 let reconnectTimer = null;
 let stabilityTimer = null;
+let httpPollTimer = null;
+let unsubSettings = null;
+let activeDataCenter = BackupProviders.normalizeDataCenter(process.env.PRICE_DATA_CENTER || "harem");
+let canlidovizIntervalSec = envInt("CANLIDOVIZ_INTERVAL_SEC", 60, 5, 3600);
 let reconnectAttempts = 0;
 let receivedSinceConnect = false;
 let shuttingDown = false;
@@ -186,6 +191,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       ok: true,
+      provider: activeDataCenter,
       socket: socketState,
       lastMessageAt: lastMessageAt,
       lastGood: lastGood
@@ -233,16 +239,18 @@ function validatePartial(partial, via) {
  * Firebase sorunu mesaj isleme dongusunu veya WebSocket baglantisini kesmez. */
 async function writeAccepted(accepted, serverTime, via) {
   try {
-    await fb.writeMarketPrices(accepted, serverTime);
+    await fb.writeMarketPrices(accepted, serverTime, activeDataCenter);
     Object.assign(lastGood, accepted);
     log("info", "Fiyatlar Firebase'e yazildi", {
       via: via,
+      provider: activeDataCenter,
       prices: accepted,
       serverTime: serverTime
     });
   } catch (e) {
     log("error", "Firebase fiyat yazimi basarisiz", Object.assign({
       via: via,
+      provider: activeDataCenter,
       serverTime: serverTime
     }, errorFields(e)));
   }
@@ -268,6 +276,13 @@ function clearStabilityTimer() {
   if (stabilityTimer) {
     clearTimeout(stabilityTimer);
     stabilityTimer = null;
+  }
+}
+
+function clearHttpPollTimer() {
+  if (httpPollTimer) {
+    clearInterval(httpPollTimer);
+    httpPollTimer = null;
   }
 }
 
@@ -309,9 +324,10 @@ function scheduleReconnect(reason, minDelayMs) {
     if (shuttingDown || haremSocket) return;
     log("info", "Yeniden baglanti denemesi baslatiliyor", {
       attempt: reconnectAttempts,
+      provider: activeDataCenter,
       socket: socketState
     });
-    connectHarem();
+    connectActiveProvider();
   }, delay);
   return delay;
 }
@@ -365,6 +381,11 @@ function onSocketConnected(socket) {
   receivedSinceConnect = false;
   clearReconnectTimer();
   clearStabilityTimer();
+  clearHttpPollTimer();
+  if (typeof unsubSettings === "function") {
+    try { unsubSettings(); } catch (e) {}
+    unsubSettings = null;
+  }
   log("info", "Harem baglantisi kuruldu", {
     socket: socketState,
     attempt: reconnectAttempts + 1,
@@ -444,6 +465,198 @@ function onSocketConnectError(socket, err) {
     note: redactText(info.errorMessage)
   });
   scheduleReconnect("connect_error");
+}
+
+function handleNormalizedProviderPrices(rawFields, via, providerId) {
+  try {
+    if (!rawFields || typeof rawFields !== "object") return;
+    if (providerId && providerId !== activeDataCenter) return;
+    const merged = Object.assign({}, rawFields);
+    if (Object.keys(merged).length === 0) return;
+
+    if (dropInvertedPairs(merged, via) > 0 && Object.keys(merged).length === 0) {
+      return;
+    }
+
+    const result = validatePartial(merged, via);
+    const acceptedKeys = Object.keys(result.accepted);
+    if (acceptedKeys.length === 0) return;
+
+    /* Yon oklari (onceki fiyata gore) */
+    const priceKeys = [
+      ["hasBuy", "hasBuyDir"], ["hasSell", "hasSellDir"],
+      ["usdBuy", "usdBuyDir"], ["usdSell", "usdSellDir"],
+      ["eurBuy", "eurBuyDir"], ["eurSell", "eurSellDir"]
+    ];
+    for (const [pk, dk] of priceKeys) {
+      if (typeof result.accepted[pk] === "number" && typeof lastGood[pk] === "number" &&
+          result.accepted[pk] !== lastGood[pk]) {
+        result.accepted[dk] = result.accepted[pk] > lastGood[pk] ? "up" : "down";
+      }
+    }
+
+    const receivedAt = Date.now();
+    lastMessageAt = receivedAt;
+    receivedSinceConnect = true;
+    lastMarketTime = Math.max(lastMarketTime, receivedAt);
+    writeAccepted(result.accepted, receivedAt, via).catch((e) => {
+      log("error", "Firebase yazim zinciri hatasi", Object.assign({ via: via }, errorFields(e)));
+    });
+  } catch (e) {
+    log("error", "Yedek saglayici fiyat isleme hatasi", Object.assign({ via: via }, errorFields(e)));
+  }
+}
+
+function connectAltinApp() {
+  if (shuttingDown || haremSocket) return;
+  clearReconnectTimer();
+  let socket = null;
+  try {
+    const url = "https://s.altin.app";
+    log("info", "Altin.app (Yedek 1) baglantisi baslatiliyor", { url: safeUrl(url) });
+    socket = io(url, {
+      transports: ["websocket", "polling"],
+      reconnection: false,
+      forceNew: true,
+      timeout: 15000
+    });
+    haremSocket = socket;
+    socket.on("connect", () => {
+      if (haremSocket !== socket || activeDataCenter !== "altin_app") return;
+      onSocketConnected(socket);
+      try {
+        socket.emit("us", {
+          t: ["CURRENCY", "GOLD", "PARITY", "INDEX", "EMTIA"],
+          c: ["EUR/USD", "DXY", "XBRUSD", "XU100", "NDX", "SPX", "GDAXI", "DJI", "N225",
+              "VIX", "RUT", "BTC", "ETH", "XRP", "DOGE", "SOL", "AVAX", "ADA", "BNB",
+              "DOT", "LTC", "GRPLTN"],
+          m: false
+        });
+      } catch (e) {}
+    });
+    socket.on("c", (payload) => {
+      if (haremSocket !== socket || activeDataCenter !== "altin_app") return;
+      handleNormalizedProviderPrices(BackupProviders.parseAltinAppPayload(payload), "altin_app:c", "altin_app");
+    });
+    socket.on("disconnect", (reason) => {
+      if (haremSocket !== socket) return;
+      onSocketDisconnected(socket, reason);
+    });
+    socket.on("connect_error", (err) => {
+      if (haremSocket !== socket) return;
+      onSocketConnectError(socket, err);
+    });
+  } catch (e) {
+    detachSocket(socket, "connect-failed");
+    socketState = "error";
+    scheduleReconnect("connect-failed");
+  }
+}
+
+function connectAnlikAltin() {
+  if (shuttingDown || haremSocket) return;
+  clearReconnectTimer();
+  let socket = null;
+  try {
+    const url = "https://socket.anlikaltinfiyatlari.com";
+    log("info", "Anlik Altin / Kapalicarsi (Yedek 3) baglantisi baslatiliyor", { url: safeUrl(url) });
+    socket = io(url, {
+      path: "/sio/p7013/socket.io",
+      transports: ["websocket"],
+      reconnection: false,
+      forceNew: true,
+      timeout: 15000
+    });
+    haremSocket = socket;
+    socket.on("connect", () => {
+      if (haremSocket !== socket || activeDataCenter !== "anlik_altin") return;
+      onSocketConnected(socket);
+    });
+    socket.on("kapalicarsi", (response) => {
+      if (haremSocket !== socket || activeDataCenter !== "anlik_altin") return;
+      handleNormalizedProviderPrices(BackupProviders.parseAnlikAltinPayload(response), "anlik_altin:kapalicarsi", "anlik_altin");
+    });
+    socket.on("disconnect", (reason) => {
+      if (haremSocket !== socket) return;
+      onSocketDisconnected(socket, reason);
+    });
+    socket.on("connect_error", (err) => {
+      if (haremSocket !== socket) return;
+      onSocketConnectError(socket, err);
+    });
+  } catch (e) {
+    detachSocket(socket, "connect-failed");
+    socketState = "error";
+    scheduleReconnect("connect-failed");
+  }
+}
+
+function startCanlidovizPolling() {
+  if (shuttingDown) return;
+  clearReconnectTimer();
+  clearHttpPollTimer();
+  socketState = "connected";
+  lastConnectAt = Date.now();
+  receivedSinceConnect = false;
+  log("info", "Canli Doviz (Yedek 2 - HTTP) baslatiliyor", { intervalSec: canlidovizIntervalSec });
+
+  const runOnce = async () => {
+    if (shuttingDown || activeDataCenter !== "canlidoviz") return;
+    try {
+      const parsed = await BackupProviders.fetchCanlidovizAll();
+      socketState = "connected";
+      handleNormalizedProviderPrices(parsed, "canlidoviz:http", "canlidoviz");
+      writeConnectionStatus({
+        harem: "connected",
+        provider: "canlidoviz",
+        note: "Yedek 2 (Canli Doviz HTTP) aktif"
+      });
+    } catch (e) {
+      socketState = "error";
+      log("warn", "Canli Doviz HTTP hatasi", errorFields(e));
+      writeConnectionStatus({
+        harem: "error",
+        provider: "canlidoviz",
+        note: "Canli Doviz hatasi: " + redactText(errorFields(e).errorMessage)
+      });
+    }
+  };
+
+  runOnce();
+  httpPollTimer = setInterval(runOnce, canlidovizIntervalSec * 1000);
+}
+
+function connectActiveProvider() {
+  if (shuttingDown) return;
+  if (activeDataCenter === "altin_app") return connectAltinApp();
+  if (activeDataCenter === "canlidoviz") return startCanlidovizPolling();
+  if (activeDataCenter === "anlik_altin") return connectAnlikAltin();
+  return connectHarem();
+}
+
+function applyDataCenterSetting(settings) {
+  if (!settings || typeof settings !== "object" || shuttingDown) return;
+  const nextDc = BackupProviders.normalizeDataCenter(settings.priceDataCenter || "harem");
+  const rawInt = parseInt(settings.canlidovizIntervalSec, 10);
+  const nextInt = (Number.isFinite(rawInt) && rawInt >= 5) ? Math.min(3600, rawInt) : 60;
+  if (nextDc === activeDataCenter && nextInt === canlidovizIntervalSec) return;
+
+  log("info", "Veri merkezi degistiriliyor", {
+    from: activeDataCenter,
+    to: nextDc,
+    canlidovizIntervalSec: nextInt
+  });
+  activeDataCenter = nextDc;
+  canlidovizIntervalSec = nextInt;
+  reconnectAttempts = 0;
+  lastMarketTime = 0;
+
+  clearReconnectTimer();
+  clearStabilityTimer();
+  clearHttpPollTimer();
+  detachSocket(haremSocket, "provider-switch");
+  socketState = "connecting";
+  connectActiveProvider();
 }
 
 function connectHarem() {
@@ -815,6 +1028,16 @@ heartbeatTimer = setInterval(() => {
   if (shuttingDown) return;
   const now = Date.now();
   try {
+    if (activeDataCenter === "canlidoviz") {
+      if (!httpPollTimer) { startCanlidovizPolling(); }
+      writeConnectionStatus({
+        harem: socketState,
+        provider: activeDataCenter,
+        note: "Yedek 2 (Canli Doviz HTTP) periyodik akis"
+      });
+      return;
+    }
+
     if (socketState === "connected" && haremSocket) {
       if (HaremMap.isFeedSilent(lastActivityAt(), now, SILENCE_TIMEOUT_MS)) {
         /* Sessizlik: durum yazimi ve yeniden baglanma reconnectAfterSilence
@@ -862,7 +1085,16 @@ heartbeatTimer = setInterval(() => {
   } catch (e) {
     log("warn", "Onceki fiyatlar okunamadi (ilk calisma olabilir)", errorFields(e));
   }
-  connectHarem();
+  if (typeof fb.subscribeSettings === "function") {
+    try {
+      unsubSettings = await fb.subscribeSettings((settings) => {
+        applyDataCenterSetting(settings);
+      });
+    } catch (e) {
+      log("warn", "Ayar aboneligi baslatilamadi; varsayilan veri merkezi kullaniliyor", errorFields(e));
+    }
+  }
+  connectActiveProvider();
 })();
 
 /* Son savunma hatti: mesaj/olay seviyesindeki izolasyona ragmen kacak bir
@@ -906,6 +1138,11 @@ function shutdown(signal) {
 
   clearReconnectTimer();
   clearStabilityTimer();
+  clearHttpPollTimer();
+  if (typeof unsubSettings === "function") {
+    try { unsubSettings(); } catch (e) {}
+    unsubSettings = null;
+  }
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;

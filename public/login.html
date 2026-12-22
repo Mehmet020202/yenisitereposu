@@ -17,7 +17,7 @@
     <label>&#350;ifre</label>
     <input type="password" id="login-pass">
     <div id="login-error" class="login-error"></div>
-    <button type="submit" id="login-btn">GIRI&#304; YAP</button>
+    <button type="submit" id="login-btn">G&#304;R&#304;&#350; YAP</button>
   </form>
   <div class="login-hint">Kurulum: Firebase Console &rarr; Authentication &rarr; Email/Password
   etkinlestirin ve yonetici kullanicisini olusturun.</div>
@@ -64,13 +64,13 @@
           window.location.href = "admin.html";
         }, function (err) {
           btn.disabled = false;
-          btn.innerHTML = "GIRI&#304; YAP";
+          btn.innerHTML = "G&#304;R&#304;&#350; YAP";
           showError("Giriş başarısız: " +
             (err && err.message ? err.message : "Kullanıcı adı/şifre hatalı"));
         });
       } catch (e) {
         btn.disabled = false;
-        btn.innerHTML = "GIRI&#304; YAP";
+        btn.innerHTML = "G&#304;R&#304;&#350; YAP";
         showError("Sistem hatası: " + e.message);
       }
       return false;

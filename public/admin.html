@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -12,7 +12,7 @@
 <div id="admin-topbar">
   <span class="topbar-brand">ALTU&#286; KUYUMCULUK &middot; Y&#246;netim</span>
   <span id="topbar-user" class="topbar-user">-</span>
-  <button id="btn-logout" class="btn btn-small">&#199;&#305;KI&#350;</button>
+  <button id="btn-logout" class="btn btn-small">&#199;IKI&#350;</button>
   <a href="tv.html" target="_blank" class="btn btn-small btn-outline">TV EKRANI</a>
 </div>
 
@@ -33,6 +33,7 @@
     <button class="menu-item" data-section="sec-logs">12. &#304;&#351;lem Ge&#231;mi&#351;i</button>
     <button class="menu-item" data-section="sec-preview">13. TV &#214;nizleme</button>
     <button class="menu-item" data-section="sec-themes">14. Kullanıcı Ekranı Tasarımı</button>
+    <button class="menu-item" data-section="sec-datacenter">15. Veri Merkezi (Yedek 1-2-3)</button>
     <div id="sec-setup-box" style="display:none">
       <button class="menu-item menu-setup" id="btn-run-seed">&#9888; Kurulum / &#214;ny&#252;kleme</button>
     </div>
@@ -47,7 +48,7 @@
     </div>
 
     <div class="section" id="sec-market" style="display:none">
-      <h2>Canl&#305; Piyasa (Harem Ham Fiyatlar&#305;)</h2>
+      <h2>Canl&#305; Piyasa (Ham Fiyatlar)</h2>
       <div class="tbl-scroll">
       <table class="tbl" id="market-table">
         <tr><th>Sembol</th><th>Ham Al&#305;&#351;</th><th>Ham Sat&#305;&#351;</th><th>M&#252;&#351;teri Ekran&#305; (hesaplanan)</th></tr>
@@ -66,7 +67,7 @@
         <input type="text" id="np-buy" placeholder="Al&#305;&#351; &#231;arpan&#305; (örn. 6,36)">
         <input type="text" id="np-sell" placeholder="Sat&#305;&#351; &#231;arpan&#305; (örn. 6,50)">
         <input type="text" id="np-img" placeholder="G&#246;rsel URL (isteğe bağlı)">
-        <button class="btn" id="btn-add-product">&#220;R&#286;N EKLE</button>
+        <button class="btn" id="btn-add-product">&#220;R&#220;N EKLE</button>
       </div>
       <div class="tbl-scroll"><table class="tbl" id="products-table"></table></div>
     </div>
@@ -188,7 +189,7 @@
     <div class="section" id="sec-preview" style="display:none">
       <h2>TV &#214;nizleme</h2>
       <div class="preview-frame-wrap">
-        <iframe id="tv-preview-frame" src="tv.html" title="TV &#214;nizleme"></iframe>
+        <iframe id="tv-preview-frame" src="about:blank" title="TV &#214;nizleme"></iframe>
       </div>
     </div>
 
@@ -197,7 +198,7 @@
          çalışır, yayınla butonu settings.activeUserTheme'e yazar (admin-only). -->
     <div class="section" id="sec-themes" style="display:none">
       <h2>Kullan&#305;c&#305; Ekran&#305; Tasar&#305;m Y&#246;netimi</h2>
-      <p class="muted">Kullan&#305;c&#305; ekran&#305; tasar&#305;m&#305;n&#305; se&#231;in. &#214;nce &#246;nizleyin; <b>UYGULA VE YAYINLA</b> se&#231;ilene kadar yay&#305;nlanan tasar&#305;m de&#287;i&#351;mez. Yay&#305;nlanan tasar&#305;m TV, telefon ve bilgisayarlarda sayfa yenilemeden an&#305;nda ge&#231;erli olur. T&#252;m tasarl&#305;mlar ayn&#305; canl&#305; veri kayna&#287;&#305;n&#305; ve ayn&#305; fiyat hesaplama motorunu kullan&#305;r.</p>
+      <p class="muted">Kullan&#305;c&#305; ekran&#305; tasar&#305;m&#305;n&#305; se&#231;in. &#214;nce &#246;nizleyin; <b>UYGULA VE YAYINLA</b> se&#231;ilene kadar yay&#305;nlanan tasar&#305;m de&#287;i&#351;mez. Yay&#305;nlanan tasar&#305;m TV, telefon ve bilgisayarlarda sayfa yenilemeden an&#305;nda ge&#231;erli olur. T&#252;m tasar&#305;mlar ayn&#305; canl&#305; veri kayna&#287;&#305;n&#305; ve ayn&#305; fiyat hesaplama motorunu kullan&#305;r.</p>
       <div id="theme-cards" class="theme-cards"></div>
       <div id="theme-revert-wrap" style="display:none">
         <button class="btn btn-outline" id="btn-theme-revert" type="button">&#8592; ESK&#304; TASARIMA D&#214;N</button>
@@ -216,9 +217,66 @@
           <iframe id="theme-preview-frame" title="Tasar&#305;m &#214;nizleme" src="about:blank"></iframe>
         </div>
         <div class="theme-publish-row">
-          <button class="btn" id="btn-theme-publish-preview" type="button">UYGULA VE YAY&#304;NLA</button>
+          <button class="btn" id="btn-theme-publish-preview" type="button">UYGULA VE YAYINLA</button>
         </div>
       </div>
+    </div>
+
+    <!-- VERİ MERKEZİ SEÇİMİ (ANA / YEDEK 1-2-3) -->
+    <div class="section" id="sec-datacenter" style="display:none">
+      <h2>Veri Merkezi Se&#231;imi (Ana / Yedek 1 - 2 - 3)</h2>
+      <p class="muted">Bir veri merkezinde veri kesilirse buradan di&#287;erini se&#231;ebilirsiniz. Se&#231;iminiz kaydedildi&#287;inde t&#252;m TV ve kullan&#305;c&#305; ekranlar&#305;na an&#305;nda yans&#305;r.</p>
+
+      <div class="dc-list" id="dc-list">
+        <label class="dc-option" id="dc-opt-harem" for="dc-radio-harem">
+          <input type="radio" name="priceDataCenter" id="dc-radio-harem" value="harem">
+          <span class="dc-num dc-num-ana">A</span>
+          <span class="dc-info">
+            <span class="dc-title">Harem Alt&#305;n <span class="dc-badge dc-badge-ana">Ana</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.haremaltin.com) &bull; Bulut servisi + taray&#305;c&#305; yede&#287;i</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-altin_app" for="dc-radio-altin_app">
+          <input type="radio" name="priceDataCenter" id="dc-radio-altin_app" value="altin_app">
+          <span class="dc-num dc-num-1">1</span>
+          <span class="dc-info">
+            <span class="dc-title">Alt&#305;n.app <span class="dc-badge dc-badge-1">Yedek 1</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (s.altin.app) &bull; Has Alt&#305;n + USD/EUR</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-canlidoviz" for="dc-radio-canlidoviz">
+          <input type="radio" name="priceDataCenter" id="dc-radio-canlidoviz" value="canlidoviz">
+          <span class="dc-num dc-num-2">2</span>
+          <span class="dc-info">
+            <span class="dc-title">Canl&#305; D&#246;viz - Kapal&#305; &#199;ar&#351;&#305; <span class="dc-badge dc-badge-2">Yedek 2</span></span>
+            <span class="dc-sub">HTML/HTTP veri &#231;ekme (canlidoviz.com) &bull; Periyodik g&#252;ncelleme</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-anlik_altin" for="dc-radio-anlik_altin">
+          <input type="radio" name="priceDataCenter" id="dc-radio-anlik_altin" value="anlik_altin">
+          <span class="dc-num dc-num-3">3</span>
+          <span class="dc-info">
+            <span class="dc-title">Anl&#305;k Alt&#305;n Fiyatlar&#305; - Kapal&#305;&#231;ar&#351;&#305; <span class="dc-badge dc-badge-3">Yedek 3</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.anlikaltinfiyatlari.com) &bull; Has Alt&#305;n + USD/EUR</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="panel" id="dc-interval-wrap" style="display:none">
+        <label for="dc-interval-input" style="margin-top:0"><b>G&#252;ncelleme S&#305;kl&#305;&#287;&#305; (Saniye):</b></label>
+        <input type="number" id="dc-interval-input" min="5" max="3600" step="5" value="60" style="width:120px">
+        <span class="muted">saniye &mdash; Yedek 2 (Canl&#305; D&#246;viz) i&#231;in otomatik veri &#231;ekme aral&#305;&#287;&#305; (varsay&#305;lan: 60 sn).</span>
+      </div>
+
+      <div class="dc-actions">
+        <button class="btn" id="btn-save-datacenter" type="button">UYGULA VE KAYDET</button>
+        <button class="btn btn-ghost" id="btn-fetch-datacenter" type="button">&#350;&#304;MD&#304; VER&#304; &#199;EK</button>
+      </div>
+
+      <div id="dc-status-box" class="preview-box">-</div>
     </div>
 
   </div>

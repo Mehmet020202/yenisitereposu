@@ -1,16 +1,21 @@
 /* =====================================================================
- * ALTUĞ KUYUMCULUK - Tarayıcı Fiyat Yedek Yöneticisi (FallbackManager)
+ * ALTUĞ KUYUMCULUK - Tarayıcı Fiyat ve Veri Merkezi Yöneticisi (FallbackManager)
  * (ES5 uyumlu, Toshiba Smart TV & Modern Tarayıcılar)
  * =====================================================================
  * MİMARİ:
- *   Ana Akış:  Harem WebSocket -> Cloud Run -> Firebase RTDB -> TV & Admin
- *   Yedek Akış: Cloud fiyatları bayatladığında -> kontrollü tarayıcı yedeği
+ *   Ana Akış:  Cloud Run -> Firebase RTDB -> TV & Admin
+ *   Veri Merkezleri:
+ *     - harem       (Ana)     : Harem Altın WebSocket (socket.haremaltin.com)
+ *     - altin_app   (Yedek 1) : Altın.app WebSocket (s.altin.app)
+ *     - canlidoviz  (Yedek 2) : Canlı Döviz HTTP/HTML (canlidoviz.com)
+ *     - anlik_altin (Yedek 3) : Anlık Altın / Kapalıçarşı WebSocket (socket.anlikaltinfiyatlari.com)
  *
  * KURALLAR:
- *   - Cloud Run fiyatı taze ise tarayıcı yedeği ASLA başlatılmaz.
- *   - Cloud Run fiyatı bayatlarsa (staleLimitMs) kontrollü yedek başlar.
- *   - Cloud Run fiyatı geri gelirse yedek derhal KAPATILIR.
- *   - Çoklu sekmede gereksiz çift Harem bağlantısı açılmaz (liderlik mekanizması).
+ *   - Seçili veri merkezi için Cloud Run fiyatı taze ise tarayıcı yedeği ASLA başlatılmaz.
+ *   - Cloud Run fiyatı bayatlarsa veya farklı bir veri merkezinden geliyorsa
+ *     kontrollü tarayıcı akışı seçili veri merkezine bağlanır.
+ *   - Cloud Run seçili veri merkezinden taze veri yazmaya başlarsa yedek derhal KAPATILIR.
+ *   - Çoklu sekmede gereksiz çift bağlantı açılmaz (liderlik mekanizması).
  *   - Sekme kapanınca bağlantılar ve zamanlayıcılar temizlenir.
  *   - Yedek fiyatlar "harem" değil açıkça "browser-fallback" olarak işaretlenir.
  *   - Eski bir fiyat daha yeni bir fiyatın üzerine yazılamaz.
@@ -18,6 +23,64 @@
 
 var FallbackManager = (function () {
   "use strict";
+
+  var DATA_CENTERS = {
+    harem: {
+      id: "harem",
+      code: "0",
+      badge: "Ana",
+      name: "Harem Altın",
+      shortLabel: "Ana: Harem Altın",
+      label: "Ana - Harem Altın (WebSocket)",
+      subtitle: "Canlı WebSocket akışı (socket.haremaltin.com) • Bulut servisi + tarayıcı yedeği",
+      type: "websocket"
+    },
+    altin_app: {
+      id: "altin_app",
+      code: "1",
+      badge: "Yedek 1",
+      name: "Altın.app",
+      shortLabel: "Yedek 1: Altın.app",
+      label: "Yedek 1 - Altın.app (WebSocket)",
+      subtitle: "Canlı WebSocket akışı (s.altin.app) • Has Altın + USD/EUR",
+      type: "websocket"
+    },
+    canlidoviz: {
+      id: "canlidoviz",
+      code: "2",
+      badge: "Yedek 2",
+      name: "Canlı Döviz - Kapalı Çarşı",
+      shortLabel: "Yedek 2: Canlı Döviz",
+      label: "Yedek 2 - Canlı Döviz / Kapalı Çarşı (HTTP)",
+      subtitle: "HTML/HTTP veri çekme (canlidoviz.com) • Periyodik güncelleme",
+      type: "http"
+    },
+    anlik_altin: {
+      id: "anlik_altin",
+      code: "3",
+      badge: "Yedek 3",
+      name: "Anlık Altın Fiyatları - Kapalıçarşı",
+      shortLabel: "Yedek 3: Kapalıçarşı",
+      label: "Yedek 3 - Anlık Altın / Kapalıçarşı (WebSocket)",
+      subtitle: "Canlı WebSocket akışı (socket.anlikaltinfiyatlari.com) • Has Altın + USD/EUR",
+      type: "websocket"
+    }
+  };
+
+  var DATA_CENTER_ORDER = ["harem", "altin_app", "canlidoviz", "anlik_altin"];
+
+  function normalizeDataCenter(val) {
+    var s = String(val || "").replace(/^\s+|\s+$/g, "");
+    if (s === "1") { return "altin_app"; }
+    if (s === "2") { return "canlidoviz"; }
+    if (s === "3") { return "anlik_altin"; }
+    if (s === "0" || !s) { return "harem"; }
+    return DATA_CENTERS.hasOwnProperty(s) ? s : "harem";
+  }
+
+  function getDataCenterInfo(val) {
+    return DATA_CENTERS[normalizeDataCenter(val)];
+  }
 
   function safeGet(key) {
     try {
@@ -44,6 +107,164 @@ var FallbackManager = (function () {
     } catch (e) {}
   }
 
+  function isFiniteNum(v) {
+    return typeof v === "number" && isFinite(v);
+  }
+
+  /* Türkçe ve uluslararası sayı ayrıştırıcı (fiyat listesi.html uyumlu) */
+  function parsePriceNumber(val) {
+    if (typeof val === "number") { return isFinite(val) ? val : NaN; }
+    if (val === null || typeof val === "undefined") { return NaN; }
+    var cleaned = String(val).replace(/^\s+|\s+$/g, "").replace(/[^\d.,-]/g, "");
+    if (!cleaned) { return NaN; }
+    var lastComma = cleaned.lastIndexOf(",");
+    var lastDot = cleaned.lastIndexOf(".");
+    var n;
+    if (lastComma !== -1 && lastDot !== -1) {
+      if (lastComma > lastDot) {
+        n = parseFloat(cleaned.replace(/\./g, "").replace(",", "."));
+      } else {
+        n = parseFloat(cleaned.replace(/,/g, ""));
+      }
+    } else if (lastComma !== -1) {
+      n = parseFloat(cleaned.replace(",", "."));
+    } else {
+      n = parseFloat(cleaned);
+    }
+    return isFinite(n) ? n : NaN;
+  }
+
+  /* =====================================================================
+   * VERİ AYRIŞTIRICILAR (3 Yedek Veri Merkezi)
+   * ===================================================================== */
+
+  /* Yedek 1: Altın.app (s.altin.app) - "c" olayı CSV/pipe ayrıştırıcı */
+  function parseAltinAppPayload(payload) {
+    var out = {};
+    if (payload === null || typeof payload === "undefined") { return out; }
+    var raw = String(payload || "");
+    if (!raw) { return out; }
+    var rows = raw.split(",");
+    var i, parts, code, buy, sell;
+    for (i = 0; i < rows.length; i++) {
+      parts = rows[i].split("|");
+      if (parts.length < 3) { continue; }
+      code = parts[0];
+      if (code === "1186") {
+        buy = parsePriceNumber(parts[1]);
+        sell = parsePriceNumber(parts[2]);
+        if (isFiniteNum(buy) && buy > 0) { out.hasBuy = buy; }
+        if (isFiniteNum(sell) && sell > 0) { out.hasSell = sell; }
+      } else if (code === "1114") {
+        buy = parsePriceNumber(parts[1]);
+        sell = parsePriceNumber(parts[2]);
+        if (isFiniteNum(buy) && buy > 0) { out.usdBuy = buy; }
+        if (isFiniteNum(sell) && sell > 0) { out.usdSell = sell; }
+      } else if (code === "1194") {
+        buy = parsePriceNumber(parts[1]);
+        sell = parsePriceNumber(parts[2]);
+        if (isFiniteNum(buy) && buy > 0) { out.eurBuy = buy; }
+        if (isFiniteNum(sell) && sell > 0) { out.eurSell = sell; }
+      }
+    }
+    return out;
+  }
+
+  /* Yedek 2: Canlı Döviz (canlidoviz.com) - HTML'den span[cid][dt] okuma */
+  function extractCanlidovizSpan(html, doc, cid, dt) {
+    var el, text;
+    if (doc && doc.querySelector) {
+      try {
+        el = doc.querySelector('span[cid="' + cid + '"][dt="' + dt + '"]');
+        if (el && el.textContent) {
+          return parsePriceNumber(el.textContent);
+        }
+      } catch (e) {}
+    }
+    if (html) {
+      /* Eski TV tarayıcılarında DOMParser yoksa veya Node.js ortamında regex yedeği */
+      var re1 = new RegExp('<span[^>]*\\bcid=["\']' + cid + '["\'][^>]*\\bdt=["\']' + dt + '["\'][^>]*>([^<]+)<\\/span>', "i");
+      var m1 = re1.exec(html);
+      if (m1 && m1[1]) { return parsePriceNumber(m1[1]); }
+      var re2 = new RegExp('<span[^>]*\\bdt=["\']' + dt + '["\'][^>]*\\bcid=["\']' + cid + '["\'][^>]*>([^<]+)<\\/span>', "i");
+      var m2 = re2.exec(html);
+      if (m2 && m2[1]) { return parsePriceNumber(m2[1]); }
+    }
+    return NaN;
+  }
+
+  function parseCanlidovizHasHtml(html) {
+    var out = {};
+    if (!html || typeof html !== "string") { return out; }
+    var doc = null;
+    try {
+      if (typeof DOMParser !== "undefined") {
+        doc = new DOMParser().parseFromString(html, "text/html");
+      }
+    } catch (e) {}
+    var buy = extractCanlidovizSpan(html, doc, "1186", "bA");
+    var sell = extractCanlidovizSpan(html, doc, "1186", "amount");
+    if (isFiniteNum(buy) && buy > 0) { out.hasBuy = buy; }
+    if (isFiniteNum(sell) && sell > 0) { out.hasSell = sell; }
+    return out;
+  }
+
+  function parseCanlidovizCurrenciesHtml(html) {
+    var out = {};
+    if (!html || typeof html !== "string") { return out; }
+    var doc = null;
+    try {
+      if (typeof DOMParser !== "undefined") {
+        doc = new DOMParser().parseFromString(html, "text/html");
+      }
+    } catch (e) {}
+    var usdBuy = extractCanlidovizSpan(html, doc, "1114", "bA");
+    if (!isFiniteNum(usdBuy)) { usdBuy = extractCanlidovizSpan(html, doc, "1", "bA"); }
+    var usdSell = extractCanlidovizSpan(html, doc, "1114", "amount");
+    if (!isFiniteNum(usdSell)) { usdSell = extractCanlidovizSpan(html, doc, "1", "amount"); }
+    var eurBuy = extractCanlidovizSpan(html, doc, "1194", "bA");
+    if (!isFiniteNum(eurBuy)) { eurBuy = extractCanlidovizSpan(html, doc, "50", "bA"); }
+    var eurSell = extractCanlidovizSpan(html, doc, "1194", "amount");
+    if (!isFiniteNum(eurSell)) { eurSell = extractCanlidovizSpan(html, doc, "50", "amount"); }
+
+    if (isFiniteNum(usdBuy) && usdBuy > 0) { out.usdBuy = usdBuy; }
+    if (isFiniteNum(usdSell) && usdSell > 0) { out.usdSell = usdSell; }
+    if (isFiniteNum(eurBuy) && eurBuy > 0) { out.eurBuy = eurBuy; }
+    if (isFiniteNum(eurSell) && eurSell > 0) { out.eurSell = eurSell; }
+    return out;
+  }
+
+  /* Yedek 3: Anlık Altın Fiyatları - Kapalıçarşı (socket.anlikaltinfiyatlari.com) */
+  function parseAnlikAltinPayload(response) {
+    var out = {};
+    if (!response) { return out; }
+    var data = response;
+    if (typeof response === "string") {
+      try { data = JSON.parse(response); } catch (e) { return out; }
+    }
+    if (!data || typeof data !== "object") { return out; }
+    var b, s;
+    if (data.HAS && typeof data.HAS === "object") {
+      b = parsePriceNumber(data.HAS.alis);
+      s = parsePriceNumber(data.HAS.satis);
+      if (isFiniteNum(b) && b > 0) { out.hasBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.hasSell = s; }
+    }
+    if (data.USDTRY && typeof data.USDTRY === "object") {
+      b = parsePriceNumber(data.USDTRY.alis);
+      s = parsePriceNumber(data.USDTRY.satis);
+      if (isFiniteNum(b) && b > 0) { out.usdBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.usdSell = s; }
+    }
+    if (data.EURTRY && typeof data.EURTRY === "object") {
+      b = parsePriceNumber(data.EURTRY.alis);
+      s = parsePriceNumber(data.EURTRY.satis);
+      if (isFiniteNum(b) && b > 0) { out.eurBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.eurSell = s; }
+    }
+    return out;
+  }
+
   /* Cloud Run verisinin güncellik kontrolü */
   function isCloudFresh(market, nowMs, staleLimitMs) {
     if (!market || typeof market !== "object") { return false; }
@@ -51,9 +272,19 @@ var FallbackManager = (function () {
     var now = typeof nowMs === "number" ? nowMs : Date.now();
     var isCloud = market.source === "harem";
     var ts = Number(market.updatedAt || market.marketTime);
-    if (!Number.isFinite(ts) || ts <= 0) { return false; }
+    if (!isFiniteNum(ts) || ts <= 0) { return false; }
     var age = now - ts;
+    /* İstemci saati sunucudan hafif gerideyse (saat sapması < limit) taze kabul et */
+    if (age < 0 && age > -limit) { age = 0; }
     return isCloud && age >= 0 && age < limit;
+  }
+
+  /* Seçili veri merkezi için Cloud Run taze mi? */
+  function isCloudFreshForSelection(market, nowMs, staleLimitMs, selectedDc) {
+    if (!isCloudFresh(market, nowMs, staleLimitMs)) { return false; }
+    var target = normalizeDataCenter(selectedDc || "harem");
+    var marketProvider = normalizeDataCenter(market.provider || "harem");
+    return marketProvider === target;
   }
 
   /* FallbackManager Örnek Üreticisi */
@@ -69,11 +300,17 @@ var FallbackManager = (function () {
     var onPrice = typeof options.onPrice === "function" ? options.onPrice : function () {};
     var onStatus = typeof options.onStatus === "function" ? options.onStatus : function () {};
 
+    /* Seçili veri merkezi durumu */
+    var selectedDataCenter = normalizeDataCenter(options.dataCenter || "harem");
+    var canlidovizIntervalSec = Math.max(5, Math.min(3600, parseInt(options.canlidovizIntervalSec, 10) || 60));
+
     /* Durum Değişkenleri */
     var currentMarket = null;
     var activeSource = "none"; // "cloud" | "browser-fallback" | "none"
     var socket = null;
     var socketState = "disconnected"; // "disconnected" | "connecting" | "connected"
+    var httpPollTimer = null;
+    var activeXhrs = [];
     var checkTimer = null;
     var leaderHeartbeatTimer = null;
     var retryTimer = null;
@@ -92,7 +329,7 @@ var FallbackManager = (function () {
       if (parts.length < 2) { return false; }
       var leaderTab = parts[0];
       var leaderTime = Number(parts[1]);
-      if (!Number.isFinite(leaderTime)) { return false; }
+      if (!isFiniteNum(leaderTime)) { return false; }
       /* Başka sekme lider ve son 12 sn içinde canlı kalmışsa aktif sayılır */
       return (leaderTab !== TAB_ID) && (now - leaderTime < LEADER_HEARTBEAT_MS);
     }
@@ -109,24 +346,40 @@ var FallbackManager = (function () {
     }
 
     /* Çoklu sekme kontrolü: Başka bir sekme zaten yedek bağlantıyı yürütüyor mu? */
-    function canOpenFallbackSocket(now) {
+    function canOpenFallbackConnection(now, ignoreLeader) {
       if (!allowFallback) { return false; }
-      if (isCloudFresh(currentMarket, now, staleLimitMs)) { return false; }
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) { return false; }
       if (socket && (socketState === "connected" || socketState === "connecting")) {
         return false;
       }
-      if (isLeaderActive(now)) {
-        return false; // Başka sekme yedek soketini zaten yürütüyor
+      if (httpPollTimer && selectedDataCenter === "canlidoviz") {
+        return false;
+      }
+      if (!ignoreLeader && isLeaderActive(now)) {
+        return false; // Başka sekme yedek bağlantıyı zaten yürütüyor
       }
       return true;
     }
 
-    /* Soket Kapatma */
+    function abortActiveXhrs() {
+      var i;
+      for (i = 0; i < activeXhrs.length; i++) {
+        try { activeXhrs[i].abort(); } catch (e) {}
+      }
+      activeXhrs = [];
+    }
+
+    /* Bağlantı / Polling Kapatma */
     function stopFallback(reason) {
       if (retryTimer) {
         clearTimeout(retryTimer);
         retryTimer = null;
       }
+      if (httpPollTimer) {
+        clearInterval(httpPollTimer);
+        httpPollTimer = null;
+      }
+      abortActiveXhrs();
       if (leaderHeartbeatTimer) {
         clearInterval(leaderHeartbeatTimer);
         leaderHeartbeatTimer = null;
@@ -149,61 +402,90 @@ var FallbackManager = (function () {
       onStatus({
         source: activeSource,
         socket: socketState,
+        provider: selectedDataCenter,
         reason: reason || "stopped"
       });
     }
 
-    /* Harem Mesajını Güvenle Uygulama */
-    function handleHaremPayload(payload) {
-      if (isDestroyed || !socket) { return; }
+    /* Doğrulanmış alanları mevcut piyasa nesnesine güvenle uygulama */
+    function commitNormalizedPrices(rawFields, rawDirs, sourceTime, providerId) {
+      if (isDestroyed) { return; }
       var now = Date.now();
 
-      /* Eğer Cloud Run fiyatı bu esnada geri geldiyse yedeği kapat ve ezme! */
-      if (isCloudFresh(currentMarket, now, staleLimitMs)) {
+      /* Eğer seçili veri merkezi için Cloud Run bu esnada geri geldiyse yedeği kapat ve ezme! */
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) {
         stopFallback("cloud-recovered");
         return;
       }
 
-      if (!payload || !payload.data || typeof payload.data !== "object") { return; }
-
-      var MAPF = {
-        ALTIN: { buy: "hasBuy", sell: "hasSell", buyDir: "hasBuyDir", sellDir: "hasSellDir" },
-        USDTRY: { buy: "usdBuy", sell: "usdSell", buyDir: "usdBuyDir", sellDir: "usdSellDir" },
-        EURTRY: { buy: "eurBuy", sell: "eurSell", buyDir: "eurBuyDir", sellDir: "eurSellDir" }
-      };
+      var PAIRS = [
+        { buy: "hasBuy", sell: "hasSell", buyDir: "hasBuyDir", sellDir: "hasSellDir" },
+        { buy: "usdBuy", sell: "usdSell", buyDir: "usdBuyDir", sellDir: "usdSellDir" },
+        { buy: "eurBuy", sell: "eurSell", buyDir: "eurBuyDir", sellDir: "eurSellDir" }
+      ];
 
       var out = {};
-      var sym, rec, b, s, map;
-      for (sym in MAPF) {
-        if (!MAPF.hasOwnProperty(sym)) { continue; }
-        rec = payload.data[sym];
-        if (!rec || typeof rec !== "object") { continue; }
-        map = MAPF[sym];
+      var maxJump = (typeof window !== "undefined" && window.APP_CONFIG && window.APP_CONFIG.maxJumpRatio) || 0.30;
+      var i, p, b, s, bOk, sOk, vRes, prevB, prevS;
 
-        b = typeof PriceValidator !== "undefined" ? PriceValidator.toNumber(rec.alis) : Number(rec.alis);
-        s = typeof PriceValidator !== "undefined" ? PriceValidator.toNumber(rec.satis) : Number(rec.satis);
+      for (i = 0; i < PAIRS.length; i++) {
+        p = PAIRS[i];
+        b = rawFields.hasOwnProperty(p.buy) ? rawFields[p.buy] : NaN;
+        s = rawFields.hasOwnProperty(p.sell) ? rawFields[p.sell] : NaN;
 
-        if (Number.isFinite(b) && b > 0) { out[map.buy] = b; }
-        if (Number.isFinite(s) && s > 0) { out[map.sell] = s; }
+        /* Ters çift (alış > satış) kontrolü */
+        if (isFiniteNum(b) && b > 0 && isFiniteNum(s) && s > 0 && b > s) {
+          continue;
+        }
 
-        if (rec.dir && typeof rec.dir === "object") {
-          if (rec.dir.alis_dir === "up" || rec.dir.alis_dir === "down") {
-            out[map.buyDir] = rec.dir.alis_dir;
+        prevB = currentMarket ? currentMarket[p.buy] : null;
+        prevS = currentMarket ? currentMarket[p.sell] : null;
+
+        /* Veri merkezi değişiminde sıçrama korumasını koru ama geçerli veriyi doğrula */
+        bOk = false;
+        sOk = false;
+        if (isFiniteNum(b) && b > 0) {
+          if (typeof PriceValidator !== "undefined" && PriceValidator.validatePrice) {
+            vRes = PriceValidator.validatePrice(b, prevB, maxJump);
+            bOk = !!(vRes && vRes.ok);
+          } else {
+            bOk = true;
           }
-          if (rec.dir.satis_dir === "up" || rec.dir.satis_dir === "down") {
-            out[map.sellDir] = rec.dir.satis_dir;
+        }
+        if (isFiniteNum(s) && s > 0) {
+          if (typeof PriceValidator !== "undefined" && PriceValidator.validatePrice) {
+            vRes = PriceValidator.validatePrice(s, prevS, maxJump);
+            sOk = !!(vRes && vRes.ok);
+          } else {
+            sOk = true;
+          }
+        }
+
+        if (bOk) {
+          out[p.buy] = b;
+          if (rawDirs && (rawDirs[p.buyDir] === "up" || rawDirs[p.buyDir] === "down")) {
+            out[p.buyDir] = rawDirs[p.buyDir];
+          } else if (isFiniteNum(prevB) && prevB > 0 && b !== prevB) {
+            out[p.buyDir] = b > prevB ? "up" : "down";
+          }
+        }
+        if (sOk) {
+          out[p.sell] = s;
+          if (rawDirs && (rawDirs[p.sellDir] === "up" || rawDirs[p.sellDir] === "down")) {
+            out[p.sellDir] = rawDirs[p.sellDir];
+          } else if (isFiniteNum(prevS) && prevS > 0 && s !== prevS) {
+            out[p.sellDir] = s > prevS ? "up" : "down";
           }
         }
       }
 
-      if (!out.hasBuy && !out.usdBuy && !out.eurBuy) { return; }
+      if (!out.hasBuy && !out.hasSell && !out.usdBuy && !out.usdSell && !out.eurBuy && !out.eurSell) { return; }
 
       /* Zaman Damgası Kontrolü (Eski veri yeni veriyi ezemez) */
-      var sourceTime = payload.meta && Number.isFinite(Number(payload.meta.time))
-        ? Number(payload.meta.time) : 0;
+      var srcTs = isFiniteNum(sourceTime) ? sourceTime : 0;
       var t = typeof PriceFormatter !== "undefined"
-        ? PriceFormatter.normalizeMarketTime(sourceTime, now, staleLimitMs)
-        : (sourceTime > 0 ? sourceTime : now);
+        ? PriceFormatter.normalizeMarketTime(srcTs, now, staleLimitMs)
+        : (srcTs > 0 ? srcTs : now);
 
       if (lastEventTime && t < lastEventTime) { return; }
       lastEventTime = Math.max(lastEventTime, t);
@@ -225,6 +507,7 @@ var FallbackManager = (function () {
       merged.marketTime = t;
       merged.receivedAt = now;
       merged.source = "browser-fallback";
+      merged.provider = normalizeDataCenter(providerId || selectedDataCenter);
 
       currentMarket = merged;
       activeSource = "browser-fallback";
@@ -232,74 +515,326 @@ var FallbackManager = (function () {
       onPrice(merged, "browser-fallback");
       onStatus({
         source: activeSource,
-        socket: socketState
+        socket: socketState,
+        provider: merged.provider
       });
     }
 
-    /* Harem Soketine Bağlanma */
-    function connectSocket(nowMs) {
+    /* Harem Mesajını Güvenle Uygulama */
+    function handleHaremPayload(payload) {
+      if (isDestroyed || !socket) { return; }
+      if (!payload || !payload.data || typeof payload.data !== "object") { return; }
+
+      var MAPF = {
+        ALTIN: { buy: "hasBuy", sell: "hasSell", buyDir: "hasBuyDir", sellDir: "hasSellDir" },
+        USDTRY: { buy: "usdBuy", sell: "usdSell", buyDir: "usdBuyDir", sellDir: "usdSellDir" },
+        EURTRY: { buy: "eurBuy", sell: "eurSell", buyDir: "eurBuyDir", sellDir: "eurSellDir" }
+      };
+
+      var rawFields = {};
+      var rawDirs = {};
+      var sym, rec, b, s, map;
+      for (sym in MAPF) {
+        if (!MAPF.hasOwnProperty(sym)) { continue; }
+        rec = payload.data[sym];
+        if (!rec || typeof rec !== "object") { continue; }
+        map = MAPF[sym];
+        b = typeof PriceValidator !== "undefined" ? PriceValidator.toNumber(rec.alis) : Number(rec.alis);
+        s = typeof PriceValidator !== "undefined" ? PriceValidator.toNumber(rec.satis) : Number(rec.satis);
+        if (isFiniteNum(b)) { rawFields[map.buy] = b; }
+        if (isFiniteNum(s)) { rawFields[map.sell] = s; }
+        if (rec.dir && typeof rec.dir === "object") {
+          if (rec.dir.alis_dir === "up" || rec.dir.alis_dir === "down") {
+            rawDirs[map.buyDir] = rec.dir.alis_dir;
+          }
+          if (rec.dir.satis_dir === "up" || rec.dir.satis_dir === "down") {
+            rawDirs[map.sellDir] = rec.dir.satis_dir;
+          }
+        }
+      }
+
+      var rawMetaTime = payload.meta ? Number(payload.meta.time) : NaN;
+      commitNormalizedPrices(rawFields, rawDirs, rawMetaTime, "harem");
+    }
+
+    /* Lider kalp atışını başlat */
+    function startLeaderHeartbeat(checkFn) {
+      if (leaderHeartbeatTimer) {
+        clearInterval(leaderHeartbeatTimer);
+      }
+      leaderHeartbeatTimer = setInterval(function () {
+        if (checkFn()) {
+          claimLeadership(Date.now());
+        }
+      }, 5000);
+    }
+
+    /* =====================================================================
+     * BAĞLANTI 0 (ANA): HAREM ALTIN (socket.haremaltin.com)
+     * ===================================================================== */
+    function connectHaremSocket(ioFn) {
+      socket = ioFn("https://socket.haremaltin.com", {
+        transports: ["websocket", "polling"],
+        upgrade: true,
+        reconnection: false,
+        timeout: 15000,
+        forceNew: true
+      });
+
+      var s = socket;
+
+      s.on("connect", function () {
+        if (socket !== s) { return; }
+        socketState = "connected";
+        retryDelayMs = 2000;
+        claimLeadership(Date.now());
+        startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
+        try { s.emit("subscribe", ["ALTIN", "USDTRY", "EURTRY"]); } catch (e) {}
+        onStatus({ source: activeSource, socket: socketState, provider: "harem" });
+      });
+
+      s.on("price_changed", function (data) {
+        if (socket === s) { handleHaremPayload(data); }
+      });
+
+      s.on("price", function (data) {
+        if (socket === s) { handleHaremPayload(data); }
+      });
+
+      s.on("disconnect", function () {
+        if (socket !== s) { return; }
+        stopFallback("disconnect");
+        scheduleRetry();
+      });
+
+      s.on("connect_error", function () {
+        if (socket !== s) { return; }
+        stopFallback("connect_error");
+        scheduleRetry();
+      });
+    }
+
+    /* =====================================================================
+     * BAĞLANTI 1 (YEDEK 1): ALTIN.APP (s.altin.app)
+     * ===================================================================== */
+    function connectAltinAppSocket(ioFn) {
+      socket = ioFn("https://s.altin.app", {
+        transports: ["websocket", "polling"],
+        reconnection: false,
+        timeout: 15000,
+        forceNew: true
+      });
+
+      var s = socket;
+
+      s.on("connect", function () {
+        if (socket !== s) { return; }
+        socketState = "connected";
+        retryDelayMs = 2000;
+        claimLeadership(Date.now());
+        startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
+        try {
+          s.emit("us", {
+            t: ["CURRENCY", "GOLD", "PARITY", "INDEX", "EMTIA"],
+            c: [
+              "EUR/USD", "DXY", "XBRUSD", "XU100", "NDX", "SPX", "GDAXI", "DJI", "N225",
+              "VIX", "RUT", "BTC", "ETH", "XRP", "DOGE", "SOL", "AVAX", "ADA", "BNB",
+              "DOT", "LTC", "GRPLTN"
+            ],
+            m: false
+          });
+        } catch (e) {}
+        onStatus({ source: activeSource, socket: socketState, provider: "altin_app" });
+      });
+
+      s.on("c", function (payload) {
+        if (socket !== s || selectedDataCenter !== "altin_app") { return; }
+        try {
+          var parsed = parseAltinAppPayload(payload);
+          commitNormalizedPrices(parsed, null, 0, "altin_app");
+        } catch (e) {}
+      });
+
+      s.on("disconnect", function () {
+        if (socket !== s) { return; }
+        stopFallback("disconnect");
+        scheduleRetry();
+      });
+
+      s.on("connect_error", function () {
+        if (socket !== s) { return; }
+        stopFallback("connect_error");
+        scheduleRetry();
+      });
+    }
+
+    /* =====================================================================
+     * BAĞLANTI 2 (YEDEK 2): CANLI DÖVİZ - KAPALI ÇARŞI (HTTP/HTML)
+     * ===================================================================== */
+    function httpGetText(url, cb) {
+      try {
+        var xhr = new XMLHttpRequest();
+        activeXhrs.push(xhr);
+        var done = false;
+        function finish(err, text) {
+          if (done) { return; }
+          done = true;
+          var idx = activeXhrs.indexOf(xhr);
+          if (idx >= 0) { activeXhrs.splice(idx, 1); }
+          cb(err, text);
+        }
+        xhr.open("GET", url, true);
+        if (xhr.timeout !== undefined) { try { xhr.timeout = 10000; } catch (e) {} }
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) { return; }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            finish(null, xhr.responseText || "");
+          } else {
+            finish(new Error("HTTP " + xhr.status), null);
+          }
+        };
+        try { xhr.ontimeout = function () { finish(new Error("Zaman asimi"), null); }; } catch (e) {}
+        try { xhr.onerror = function () { finish(new Error("Ag hatasi"), null); }; } catch (e) {}
+        xhr.send();
+      } catch (e) {
+        cb(e, null);
+      }
+    }
+
+    function fetchCanlidovizOnce() {
+      if (isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+      socketState = "connecting";
+      onStatus({ source: activeSource, socket: socketState, provider: "canlidoviz" });
+
+      var combined = {};
+      var pending = 2;
+      var hasError = false;
+
+      function onPartDone() {
+        pending--;
+        if (pending > 0 || isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+        if (combined.hasBuy || combined.hasSell || combined.usdBuy || combined.usdSell || combined.eurBuy || combined.eurSell) {
+          socketState = "connected";
+          claimLeadership(Date.now());
+          commitNormalizedPrices(combined, null, 0, "canlidoviz");
+        } else {
+          socketState = "disconnected";
+          onStatus({
+            source: activeSource,
+            socket: socketState,
+            provider: "canlidoviz",
+            reason: hasError ? "http_error" : "parse_error"
+          });
+        }
+      }
+
+      httpGetText("https://canlidoviz.com/altin-fiyatlari/kapali-carsi/has-altin", function (err, html) {
+        if (err || !html) {
+          hasError = true;
+        } else {
+          var hasFields = parseCanlidovizHasHtml(html);
+          if (hasFields.hasBuy) { combined.hasBuy = hasFields.hasBuy; }
+          if (hasFields.hasSell) { combined.hasSell = hasFields.hasSell; }
+        }
+        onPartDone();
+      });
+
+      httpGetText("https://canlidoviz.com/doviz-kurlari/kapali-carsi", function (err, html) {
+        if (!err && html) {
+          var curFields = parseCanlidovizCurrenciesHtml(html);
+          if (curFields.usdBuy) { combined.usdBuy = curFields.usdBuy; }
+          if (curFields.usdSell) { combined.usdSell = curFields.usdSell; }
+          if (curFields.eurBuy) { combined.eurBuy = curFields.eurBuy; }
+          if (curFields.eurSell) { combined.eurSell = curFields.eurSell; }
+        }
+        onPartDone();
+      });
+    }
+
+    function startCanlidovizPolling(now) {
+      claimLeadership(now);
+      startLeaderHeartbeat(function () { return !!httpPollTimer && selectedDataCenter === "canlidoviz"; });
+      fetchCanlidovizOnce();
+      httpPollTimer = setInterval(function () {
+        if (isDestroyed || selectedDataCenter !== "canlidoviz") { return; }
+        if (isCloudFreshForSelection(currentMarket, Date.now(), staleLimitMs, selectedDataCenter)) {
+          stopFallback("cloud-recovered");
+          return;
+        }
+        fetchCanlidovizOnce();
+      }, canlidovizIntervalSec * 1000);
+    }
+
+    /* =====================================================================
+     * BAĞLANTI 3 (YEDEK 3): ANLIK ALTIN - KAPALIÇARŞI (socket.anlikaltinfiyatlari.com)
+     * ===================================================================== */
+    function connectAnlikAltinSocket(ioFn) {
+      socket = ioFn("https://socket.anlikaltinfiyatlari.com", {
+        path: "/sio/p7013/socket.io",
+        transports: ["websocket"],
+        reconnection: false,
+        timeout: 15000,
+        forceNew: true
+      });
+
+      var s = socket;
+
+      s.on("connect", function () {
+        if (socket !== s) { return; }
+        socketState = "connected";
+        retryDelayMs = 2000;
+        claimLeadership(Date.now());
+        startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
+        onStatus({ source: activeSource, socket: socketState, provider: "anlik_altin" });
+      });
+
+      s.on("kapalicarsi", function (response) {
+        if (socket !== s || selectedDataCenter !== "anlik_altin") { return; }
+        try {
+          var parsed = parseAnlikAltinPayload(response);
+          commitNormalizedPrices(parsed, null, 0, "anlik_altin");
+        } catch (e) {}
+      });
+
+      s.on("disconnect", function () {
+        if (socket !== s) { return; }
+        stopFallback("disconnect");
+        scheduleRetry();
+      });
+
+      s.on("connect_error", function () {
+        if (socket !== s) { return; }
+        stopFallback("connect_error");
+        scheduleRetry();
+      });
+    }
+
+    /* Seçili Veri Merkezine Bağlanma */
+    function connectProvider(nowMs, ignoreLeader) {
       if (isDestroyed) { return; }
       var now = typeof nowMs === "number" ? nowMs : Date.now();
-      if (!canOpenFallbackSocket(now)) { return; }
+      if (!canOpenFallbackConnection(now, ignoreLeader)) { return; }
+
+      if (selectedDataCenter === "canlidoviz") {
+        startCanlidovizPolling(now);
+        return;
+      }
 
       var ioFn = typeof window !== "undefined" ? window.io : null;
       if (typeof ioFn !== "function") { return; }
 
       claimLeadership(now);
       socketState = "connecting";
-      onStatus({ source: activeSource, socket: socketState });
+      onStatus({ source: activeSource, socket: socketState, provider: selectedDataCenter });
 
       try {
-        socket = ioFn("https://socket.haremaltin.com", {
-          transports: ["websocket", "polling"],
-          upgrade: true,
-          reconnection: false, // Yeniden bağlanma tekil mantıkla bu yöneticidedir
-          timeout: 15000,
-          forceNew: true
-        });
-
-        var s = socket;
-
-        s.on("connect", function () {
-          if (socket !== s) { return; }
-          socketState = "connected";
-          retryDelayMs = 2000;
-          claimLeadership(Date.now());
-
-          if (!leaderHeartbeatTimer) {
-            leaderHeartbeatTimer = setInterval(function () {
-              if (socket === s && socketState === "connected") {
-                claimLeadership(Date.now());
-              }
-            }, 5000);
-          }
-
-          try {
-            s.emit("subscribe", ["ALTIN", "USDTRY", "EURTRY"]);
-          } catch (e) {}
-
-          onStatus({ source: activeSource, socket: socketState });
-        });
-
-        s.on("price_changed", function (data) {
-          if (socket === s) { handleHaremPayload(data); }
-        });
-
-        s.on("price", function (data) {
-          if (socket === s) { handleHaremPayload(data); }
-        });
-
-        s.on("disconnect", function () {
-          if (socket !== s) { return; }
-          stopFallback("disconnect");
-          scheduleRetry();
-        });
-
-        s.on("connect_error", function () {
-          if (socket !== s) { return; }
-          stopFallback("connect_error");
-          scheduleRetry();
-        });
+        if (selectedDataCenter === "altin_app") {
+          connectAltinAppSocket(ioFn);
+        } else if (selectedDataCenter === "anlik_altin") {
+          connectAnlikAltinSocket(ioFn);
+        } else {
+          connectHaremSocket(ioFn);
+        }
       } catch (e) {
         stopFallback("init_error");
         scheduleRetry();
@@ -309,7 +844,7 @@ var FallbackManager = (function () {
     function scheduleRetry() {
       if (isDestroyed || retryTimer) { return; }
       var now = Date.now();
-      if (isCloudFresh(currentMarket, now, staleLimitMs)) { return; }
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) { return; }
       retryTimer = setTimeout(function () {
         retryTimer = null;
         maybeStartFallback();
@@ -318,41 +853,92 @@ var FallbackManager = (function () {
     }
 
     /* Yedek Başlatma Kararı */
-    function maybeStartFallback(nowMs) {
+    function maybeStartFallback(nowMs, ignoreLeader) {
       var now = typeof nowMs === "number" ? nowMs : Date.now();
       if (!allowFallback) { return; }
-      if (isCloudFresh(currentMarket, now, staleLimitMs)) {
-        if (socket) { stopFallback("cloud-fresh"); }
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) {
+        if (socket || httpPollTimer) { stopFallback("cloud-fresh"); }
         return;
       }
-      connectSocket(now);
+      connectProvider(now, ignoreLeader);
+    }
+
+    /* Veri Merkezini Değiştirme (Admin/TV ayarlarından anlık çağrılır) */
+    function setDataCenter(dcId, dcOpts) {
+      if (isDestroyed) { return; }
+      var nextDc = normalizeDataCenter(dcId);
+      var nextInterval = canlidovizIntervalSec;
+      if (dcOpts && typeof dcOpts.pollIntervalSec !== "undefined") {
+        var parsedInt = parseInt(dcOpts.pollIntervalSec, 10);
+        if (isFiniteNum(parsedInt) && parsedInt >= 5) {
+          nextInterval = Math.max(5, Math.min(3600, parsedInt));
+        }
+      }
+      var forceTakeover = !!(dcOpts && dcOpts.forceTakeover);
+      var changed = (nextDc !== selectedDataCenter) || (nextInterval !== canlidovizIntervalSec);
+      if (!changed && !forceTakeover) { return; }
+
+      selectedDataCenter = nextDc;
+      canlidovizIntervalSec = nextInterval;
+      retryDelayMs = 2000;
+
+      /* Farklı veri merkezleri arasında saat farkı yüzünden yeni veri reddedilmesin */
+      lastEventTime = 0;
+
+      stopFallback("datacenter-changed");
+      if (isCloudFreshForSelection(currentMarket, Date.now(), staleLimitMs, selectedDataCenter)) {
+        activeSource = "cloud";
+        onStatus({ source: "cloud", socket: socketState, provider: selectedDataCenter });
+      } else {
+        maybeStartFallback(Date.now(), forceTakeover);
+      }
+    }
+
+    /* Şimdi Veri Çek (manuel tetikleme) */
+    function triggerFetchNow() {
+      if (isDestroyed) { return; }
+      if (selectedDataCenter === "canlidoviz") {
+        if (httpPollTimer) {
+          fetchCanlidovizOnce();
+        } else {
+          stopFallback("manual-fetch");
+          connectProvider(Date.now(), true);
+        }
+      } else {
+        stopFallback("manual-reconnect");
+        retryDelayMs = 2000;
+        connectProvider(Date.now(), true);
+      }
     }
 
     /* Firebase'den Cloud Market Verisi Geldiğinde */
     function onCloudMarket(market) {
       if (!market || typeof market !== "object" || isDestroyed) { return; }
       var now = Date.now();
-      var isFresh = isCloudFresh(market, now, staleLimitMs);
+      var isFresh = isCloudFreshForSelection(market, now, staleLimitMs, selectedDataCenter);
 
       if (isFresh) {
-        /* Cloud Run ana akışı sağlıklı: Yedek soket derhal kapatılır! */
-        if (socket) {
+        /* Cloud Run seçili veri merkezinden sağlıklı yazıyor: Yedek derhal kapatılır! */
+        activeSource = "cloud";
+        if (socket || httpPollTimer || retryTimer) {
           stopFallback("cloud-recovered");
         }
-        activeSource = "cloud";
         currentMarket = market;
         lastEventTime = Math.max(lastEventTime, Number(market.marketTime || market.updatedAt || 0));
         onPrice(market, "cloud");
-        onStatus({ source: "cloud", socket: socketState });
+        onStatus({ source: "cloud", socket: socketState, provider: selectedDataCenter });
       } else {
-        /* Gelen veri bayat: Eğer şu anki piyasa boşsa veya gelen daha yeniyse al */
+        /* Gelen veri bayat veya farklı veri merkezinden:
+         * Eğer şu anki piyasa boşsa veya gelen veri daha yeniyse ve aktif yedek yoksa göster */
         var curTs = currentMarket ? Number(currentMarket.updatedAt || 0) : 0;
         var incTs = Number(market.updatedAt || 0);
-        if (incTs >= curTs || !currentMarket) {
+        var marketProvider = normalizeDataCenter(market.provider || "harem");
+        var providerMatches = marketProvider === selectedDataCenter;
+        if (!currentMarket || (providerMatches && incTs >= curTs) || (activeSource !== "browser-fallback" && incTs >= curTs)) {
           currentMarket = market;
           onPrice(market, market.source === "harem" ? "cloud-stale" : (market.source || "stale"));
         }
-        /* Bayatladığı için yedeği devreye al */
+        /* Seçili veri merkezi için tarayıcı akışını devreye al */
         maybeStartFallback(now);
       }
     }
@@ -360,8 +946,8 @@ var FallbackManager = (function () {
     /* Periyodik Tazelik Kontrol Döngüsü */
     function checkFreshness(nowMs) {
       var now = typeof nowMs === "number" ? nowMs : Date.now();
-      if (isCloudFresh(currentMarket, now, staleLimitMs)) {
-        if (socket) {
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) {
+        if (socket || httpPollTimer) {
           stopFallback("cloud-fresh");
         }
         activeSource = "cloud";
@@ -389,11 +975,15 @@ var FallbackManager = (function () {
     return {
       tabId: TAB_ID,
       role: role,
-      isCloudFresh: function (now) { return isCloudFresh(currentMarket, now, staleLimitMs); },
-      isSocketActive: function () { return socketState === "connected" || socketState === "connecting"; },
+      isCloudFresh: function (now) { return isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter); },
+      isSocketActive: function () { return socketState === "connected" || socketState === "connecting" || !!httpPollTimer; },
       getSocketState: function () { return socketState; },
       getActiveSource: function () { return activeSource; },
+      getDataCenter: function () { return selectedDataCenter; },
+      getPollIntervalSec: function () { return canlidovizIntervalSec; },
       getCurrentMarket: function () { return currentMarket; },
+      setDataCenter: setDataCenter,
+      triggerFetchNow: triggerFetchNow,
       onCloudMarket: onCloudMarket,
       maybeStartFallback: maybeStartFallback,
       stopFallback: stopFallback,
@@ -402,13 +992,24 @@ var FallbackManager = (function () {
       destroy: destroy,
       /* Test ve simülasyon amaçlı iç fonksiyonlar */
       _handleHaremPayload: handleHaremPayload,
+      _commitNormalizedPrices: commitNormalizedPrices,
       _claimLeadership: claimLeadership,
       _isLeaderActive: isLeaderActive
     };
   }
 
   return {
+    DATA_CENTERS: DATA_CENTERS,
+    DATA_CENTER_ORDER: DATA_CENTER_ORDER,
+    normalizeDataCenter: normalizeDataCenter,
+    getDataCenterInfo: getDataCenterInfo,
+    parsePriceNumber: parsePriceNumber,
+    parseAltinAppPayload: parseAltinAppPayload,
+    parseCanlidovizHasHtml: parseCanlidovizHasHtml,
+    parseCanlidovizCurrenciesHtml: parseCanlidovizCurrenciesHtml,
+    parseAnlikAltinPayload: parseAnlikAltinPayload,
     isCloudFresh: isCloudFresh,
+    isCloudFreshForSelection: isCloudFreshForSelection,
     create: create
   };
 })();

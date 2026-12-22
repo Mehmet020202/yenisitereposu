@@ -10,7 +10,9 @@
       "eurShowMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "goldDisplayMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "activeUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
-      "prevUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" }
+      "prevUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
+      "priceDataCenter": { ".validate": "newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/)" },
+      "canlidovizIntervalSec": { ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 3600" }
     },
 
     "marketPrices": {
@@ -24,6 +26,7 @@
       "eurSell": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "source": { ".validate": "newData.isString() && newData.val().matches(/^(harem|browser-fallback|admin-live-sync)$/)" },
+      "provider": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/))" },
       "marketTime": { ".validate": "!newData.exists() || newData.isNumber()" },
       "hasBuyDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },
       "hasSellDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },

@@ -87,7 +87,7 @@ function connectDb() {
 /* Doğrulanmış ham fiyatları ve bağlantı durumunu yazar.
  * Sadece değişen alanlar gönderilir (update semantics).
  * updatedAt: alım zamanı; marketTime: varsa Harem meta.time (ms). */
-async function writeMarketPrices(partial, serverTime) {
+async function writeMarketPrices(partial, serverTime, provider) {
   const root = await connectDb();
   const receivedAt = Date.now();
   const marketTime = (typeof serverTime === "number" && Number.isFinite(serverTime) && serverTime > 0)
@@ -95,7 +95,8 @@ async function writeMarketPrices(partial, serverTime) {
   const payload = Object.assign({}, partial, {
     updatedAt: receivedAt,
     marketTime,
-    source: "harem"
+    source: "harem",
+    provider: provider || "harem"
   });
   await new Promise((resolve, reject) => {
     root.child("marketPrices").update(payload, (err) => {
@@ -124,10 +125,26 @@ async function readCurrentMarket() {
   });
 }
 
+/* Admin tarafindan secilen veri merkezi ayarlarini anlik dinle. */
+async function subscribeSettings(onChange) {
+  const root = await connectDb();
+  const ref = root.child("settings");
+  const listener = (snap) => {
+    try {
+      onChange(snap && snap.val() ? snap.val() : {});
+    } catch (e) {}
+  };
+  ref.on("value", listener);
+  return () => {
+    try { ref.off("value", listener); } catch (e) {}
+  };
+}
+
 module.exports = {
   validateConfig,
   connectDb,
   writeMarketPrices,
   writeConnectionStatus,
-  readCurrentMarket
+  readCurrentMarket,
+  subscribeSettings
 };
