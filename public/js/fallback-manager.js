@@ -567,16 +567,16 @@ var FallbackManager = (function () {
       commitNormalizedPrices(rawFields, rawDirs, rawMetaTime, "harem");
     }
 
-    /* Ardışık bağlantı hatasında otomatik sonraki veri merkezine geç */
+    /* Bağlantı hatasında otomatik sonraki veri merkezine geç (Harem tarayıcıda 403 döndürdüğü için ilk hatada geç) */
     function handleProviderFailure(reason, errMsg) {
       lastError = errMsg || "Bağlantı hatası";
       consecutiveErrors++;
-      if (consecutiveErrors >= 2) {
+      if (activeProvider === "harem" || consecutiveErrors >= 2) {
         var idx = FAILOVER_ORDER.indexOf(activeProvider);
         var nextProvider = FAILOVER_ORDER[(idx >= 0 ? idx + 1 : 0) % FAILOVER_ORDER.length];
         activeProvider = nextProvider;
         consecutiveErrors = 0;
-        retryDelayMs = 1000;
+        retryDelayMs = 500;
       }
       stopFallback(reason || "connect_error");
       scheduleRetry();
@@ -1008,7 +1008,12 @@ var FallbackManager = (function () {
       if (!onVisibilityChange && typeof document !== "undefined" && document.addEventListener) {
         onVisibilityChange = function () {
           try {
-            if (!document.hidden && !isDestroyed) { checkFreshness(); }
+            if (isDestroyed) { return; }
+            if (document.hidden) {
+              releaseLeadership();
+            } else {
+              checkFreshness();
+            }
           } catch (e) {}
         };
         document.addEventListener("visibilitychange", onVisibilityChange);

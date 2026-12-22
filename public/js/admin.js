@@ -19,6 +19,7 @@
     branding: {},
     rootAdminUid: null,
     rootAdminErr: null,
+    dcSaveErr: null,
     logs: {}
   };
 
@@ -223,18 +224,20 @@
       renderMarket();
       renderOverview();
       try { renderThemesSection(); } catch (e) {}
-      if (fallbackAdminMgr) {
+      if (fallbackAdminMgr && !dcUserDirty) {
         fallbackAdminMgr.setDataCenter(state.settings.priceDataCenter || "harem", {
           pollIntervalSec: state.settings.canlidovizIntervalSec || 60
         });
       }
     });
-    AppDb.subscribe("products", function (v) { state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); });
-    AppDb.subscribe("currencyAdjustments", function (v) { state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); });
-    AppDb.subscribe("advertisements", function (v) { state.ads = v || {}; renderAds(); renderOverview(); });
-    AppDb.subscribe("connectionStatus", function (v) { state.status = v || {}; renderConn(); renderOverview(); });
-    AppDb.subscribe("branding", function (v) { state.branding = v || {}; syncBrandingUi(); });
-    AppDb.subscribe("admins/rootAdminUid", function (v, err) {
+    /* Multi-tab baglanti limiti (tarayici basina ~6 HTTP/1.1 soket): admin sadece 2 SSE acar;
+     * diger 7 yol 5 sn aralikli hafif REST poll kullanir ki admin+tv ayni anda tikamasin. */
+    AppDb.poll("products", function (v) { state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 5000);
+    AppDb.poll("currencyAdjustments", function (v) { state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 5000);
+    AppDb.poll("advertisements", function (v) { state.ads = v || {}; renderAds(); renderOverview(); }, 5000);
+    AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderConn(); renderOverview(); }, 5000);
+    AppDb.poll("branding", function (v) { state.branding = v || {}; syncBrandingUi(); }, 5000);
+    AppDb.poll("admins/rootAdminUid", function (v, err) {
       state.rootAdminErr = err ? (err.message || String(err)) : null;
       if (!err || !state.rootAdminUid) {
         state.rootAdminUid = v;
@@ -244,8 +247,8 @@
       var inp = byId("admin-uid-input");
       if (inp && state.rootAdminUid && !inp.value) { inp.value = state.rootAdminUid; }
       try { updatePermBanner(); } catch (e) {}
-    });
-    AppDb.subscribe("operationLogs", function (v) { state.logs = v || {}; renderLogs(); });
+    }, 5000);
+    AppDb.poll("operationLogs", function (v) { state.logs = v || {}; renderLogs(); }, 5000);
   }
 
   /* ---------- KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------
@@ -1279,6 +1282,9 @@
       failoverHint = " <span style='color:#155a8a'>(Otomatik yedek aktif: " + escapeHtml(fpInfo.label) + ")</span>";
     }
 
+    var saveErrLine = state.dcSaveErr
+      ? ("<br><span style='color:#b3261e'><b>Kaydetme Hatası:</b> " + escapeHtml(state.dcSaveErr) + "</span>")
+      : "";
     box.innerHTML =
       "Aktif Veri Merkezi: <b>" + escapeHtml(info.label) + "</b>" + failoverHint + freqLine + "<br>" +
       "Durum: <b>" + escapeHtml(connLabel) + "</b> &middot; Son güncelleme: <b>" +
@@ -1286,7 +1292,7 @@
       "HAS: <b>" + escapeHtml(fmt(state.market.hasBuy) + " / " + fmt(state.market.hasSell)) + "</b> &middot; " +
       "USD: <b>" + escapeHtml(fmt(state.market.usdBuy) + " / " + fmt(state.market.usdSell)) + "</b> &middot; " +
       "EUR: <b>" + escapeHtml(fmt(state.market.eurBuy) + " / " + fmt(state.market.eurSell)) + "</b>" +
-      unsavedHint + errLine;
+      unsavedHint + errLine + saveErrLine;
   }
 
   function saveDataCenterSettings() {
@@ -1309,11 +1315,13 @@
     }
     renderDataCenterStatus();
 
+    state.dcSaveErr = null;
     dbWrite("update", "settings", {
       priceDataCenter: selectedDc,
       canlidovizIntervalSec: validInt
     }, "Veri merkezi ayari", function () {
       dcUserDirty = false;
+      state.dcSaveErr = null;
       state.settings.priceDataCenter = selectedDc;
       state.settings.canlidovizIntervalSec = validInt;
       syncDataCenterUi(true);
@@ -1321,6 +1329,9 @@
       renderMarket();
       logOp("verimerkezi.degistir", info.label + (selectedDc === "canlidoviz" ? (" (" + validInt + " sn)") : ""));
       toast("Veri merkezi degistirildi: " + info.label);
+    }, function (err) {
+      state.dcSaveErr = writeErrorMessage(err);
+      renderDataCenterStatus();
     });
   }
 

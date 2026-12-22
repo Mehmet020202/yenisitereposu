@@ -475,8 +475,10 @@
       renderAll();
     }, pollMs);
     AppDb.subscribe("products", function (v) { state.products = v || {}; renderAll(); }, pollMs);
-    AppDb.subscribe("currencyAdjustments", function (v) { state.adjustments = v || {}; renderCurrencies(); renderTheme2(); }, pollMs);
-    AppDb.subscribe("advertisements", function (v) {
+    /* Multi-tab baglanti limiti: TV 3 SSE acar (marketPrices, settings, products);
+     * admin 2 SSE acar -> toplam 5 < 6. Kalan yollar 5 sn REST poll ile guncellenir. */
+    AppDb.poll("currencyAdjustments", function (v) { state.adjustments = v || {}; renderCurrencies(); renderTheme2(); }, pollMs);
+    AppDb.poll("advertisements", function (v) {
       state.ads = v || {};
       var sig = "";
       try { sig = JSON.stringify(state.ads); } catch (e) { sig = String(Date.now()); }
@@ -485,8 +487,8 @@
         startAdRotation();
       }
     }, pollMs);
-    AppDb.subscribe("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
-    AppDb.subscribe("branding", function (v) {
+    AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
+    AppDb.poll("branding", function (v) {
       state.branding = v || {};
       var logo = byId("tv-logo"), brand = byId("tv-brand-name");
       if (logo) {
