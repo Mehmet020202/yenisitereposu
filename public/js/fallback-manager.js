@@ -980,7 +980,7 @@ var FallbackManager = (function () {
         var providerMatches = marketProvider === selectedDataCenter;
         if (!currentMarket || (providerMatches && incTs >= curTs) || (activeSource !== "browser-fallback" && incTs >= curTs)) {
           currentMarket = market;
-          onPrice(market, market.source === "harem" ? "cloud-stale" : (market.source || "stale"));
+          onPrice(market, "cloud-stale");
         }
         /* Seçili veri merkezi için tarayıcı akışını devreye al */
         maybeStartFallback(now);

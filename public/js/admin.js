@@ -81,11 +81,8 @@
    * basari gosteriyor, TV'de hicbir sey degismiyordu. */
   function writeErrorMessage(err) {
     var msg = (err && err.message) ? err.message : String(err);
-    var uid = (state.me && state.me.uid) ? state.me.uid : "?";
     if (/HTTP 40[13]/.test(msg) || /giris gerekli/i.test(msg)) {
-      msg += " - bu hesabin yazma yetkisi YOK. Giris UID: " + uid +
-        " | admins/rootAdminUid: " + (state.rootAdminUid || "ATANMAMIS") +
-        ". Firebase Console > Realtime Database > admins > rootAdminUid degerini bu UID yapin.";
+      msg += " - oturum yetkisi hatasi, cikis yapip tekrar giris yapin.";
     } else if (/HTTP 0|Network|Failed to fetch/i.test(msg)) {
       msg += " - Firebase'e ulasilamadi (internet baglantisi).";
     }
@@ -115,7 +112,7 @@
   }
 
   /* Siralı/çoklu yazma: ilk hata aninda durur ve hata mesajini gosterir. */
-  function dbWriteMany(label, writes, onOk) {
+  function dbWriteMany(label, writes, onOk, onError) {
     var i = 0;
     function next() {
       if (i >= writes.length) {
@@ -123,44 +120,19 @@
         return;
       }
       var w = writes[i++];
-      dbWrite(w[0], w[1], w[2], label, next);
+      dbWrite(w[0], w[1], w[2], label, next, onError);
     }
     next();
   }
 
-  /* admins/rootAdminUid yalnizca root admin'e okunur; bos gelmesi ya da
-   * UID uyusmamasi TUM yazmalarin reddedilmesi demektir. Sessizce yasamak
-   * yerine ekranin altinda kalici uyari gosterilir. */
+  /* Secenek A: rootAdminUid kontrolu kaldirildi; giris yapmis tum yonetici
+   * hesaplari yazabilir. Eski uyari bandi varsa temizle. */
   function updatePermBanner() {
-    if (!state.me) { return; }
-    var uid = state.me.uid || "";
-    var root = state.rootAdminUid || "";
     var el = byId("perm-banner");
-    if (root && root === uid) {
-      if (el && el.parentNode) {
-        el.parentNode.removeChild(el);
-        document.body.style.paddingBottom = "";
-      }
-      return;
+    if (el && el.parentNode) {
+      el.parentNode.removeChild(el);
+      document.body.style.paddingBottom = "";
     }
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "perm-banner";
-      el.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:99999;" +
-        "background:#7a1f1f;color:#fff;padding:10px 14px;text-align:left;" +
-        "box-shadow:0 -2px 12px rgba(0,0,0,.4);" +
-        "font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;";
-      document.body.appendChild(el);
-      document.body.style.paddingBottom = "110px";
-    }
-    var errDetail = state.rootAdminErr
-      ? "<br>Teknik detay: <code>" + escapeHtml(state.rootAdminErr) + "</code>"
-      : "";
-    el.innerHTML = "<b>Yazma yetkisi yok - yaptiginiz degisiklikler KAYDEDILMIYOR.</b><br>" +
-      "Giris yapan hesabin UID: <code>" + escapeHtml(uid) + "</code> &nbsp;|&nbsp; " +
-      "admins/rootAdminUid: <code>" + escapeHtml(root || "ATANMAMIS") + "</code>" + errDetail + "<br>" +
-      "Duzeltme: Firebase Console &gt; Realtime Database &gt; admins &gt; rootAdminUid " +
-      "degerini yukaridaki UID yapin, sonra bu sayfayi yenileyin.";
   }
 
   /* ---------- GIRIS KONTROLU ---------- */
@@ -237,17 +209,14 @@
     AppDb.poll("advertisements", function (v) { state.ads = v || {}; renderAds(); renderOverview(); }, 5000);
     AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderConn(); renderOverview(); }, 5000);
     AppDb.poll("branding", function (v) { state.branding = v || {}; syncBrandingUi(); }, 5000);
-    AppDb.poll("admins/rootAdminUid", function (v, err) {
-      state.rootAdminErr = err ? (err.message || String(err)) : null;
-      if (!err || !state.rootAdminUid) {
-        state.rootAdminUid = v;
-      }
+    AppDb.once("admins/rootAdminUid", function (v) {
+      state.rootAdminUid = v;
       var el = byId("admin-uid-current");
       if (el) { el.innerHTML = state.rootAdminUid ? escapeHtml(state.rootAdminUid) : "ATANMAMIS"; }
       var inp = byId("admin-uid-input");
       if (inp && state.rootAdminUid && !inp.value) { inp.value = state.rootAdminUid; }
       try { updatePermBanner(); } catch (e) {}
-    }, 5000);
+    });
     AppDb.poll("operationLogs", function (v) { state.logs = v || {}; renderLogs(); }, 5000);
   }
 
@@ -263,8 +232,10 @@
       if (!state.me || !state.me.uid) { return; }
       /* Cloud Run sağlıklı/taze ise Firebase'e ASLA yazma! */
       if (fallbackAdminMgr && fallbackAdminMgr.isCloudFresh()) { return; }
-      /* En fazla 15 sn'de bir yaz */
-      if (Date.now() - lastFbSyncAt < 15000) { return; }
+      /* Bayat/eski fiyatlari Firebase'e geri yankilama */
+      if (!payload || !payload.updatedAt || (Date.now() - Number(payload.updatedAt) > 60000)) { return; }
+      /* En fazla 5 sn'de bir yaz (kullanici ekranina hizli yansisin) */
+      if (Date.now() - lastFbSyncAt < 5000) { return; }
       lastFbSyncAt = Date.now();
 
       var fbPayload = {
@@ -731,17 +702,43 @@
   }
 
   /* ---------- USD / EUR ---------- */
-  function syncAdjustUi() {
+  var usdDirty = false;
+  var eurDirty = false;
+
+  function setCurStatus(id, txt, isErr) {
+    var el = byId(id);
+    if (!el) { return; }
+    el.innerHTML = escapeHtml(txt || "");
+    el.style.color = isErr ? "#b3261e" : "";
+  }
+
+  function parseAdjInput(id) {
+    var el = byId(id);
+    var raw = el ? String(el.value || "").replace(/^\s+|\s+$/g, "") : "";
+    if (!raw) { return { ok: true, value: 0 }; }
+    var cleaned = raw.replace(/^\+/, "");
+    var num = PriceValidator.toNumber(cleaned);
+    if (isNaN(num) || !isFinite(num)) {
+      return { ok: false, value: 0, raw: raw };
+    }
+    return { ok: true, value: num };
+  }
+
+  function syncAdjustUi(force) {
     var a = state.adjustments || {};
     var m = state.settings || {};
-    setVal("usd-buy-adj", a.usdBuyAdjustment);
-    setVal("usd-sell-adj", a.usdSellAdjustment);
-    setVal("eur-buy-adj", a.eurBuyAdjustment);
-    setVal("eur-sell-adj", a.eurSellAdjustment);
-    var us = byId("usd-show"); if (us) { us.checked = m.showUsd !== false; }
-    var es = byId("eur-show"); if (es) { es.checked = m.showEur !== false; }
-    var um = byId("usd-mode"); if (um) { um.value = m.usdShowMode || "both"; }
-    var em = byId("eur-mode"); if (em) { em.value = m.eurShowMode || "both"; }
+    if (force || !usdDirty) {
+      setVal("usd-buy-adj", a.usdBuyAdjustment);
+      setVal("usd-sell-adj", a.usdSellAdjustment);
+      var us = byId("usd-show"); if (us) { us.checked = m.showUsd !== false; }
+      var um = byId("usd-mode"); if (um) { um.value = m.usdShowMode || "both"; }
+    }
+    if (force || !eurDirty) {
+      setVal("eur-buy-adj", a.eurBuyAdjustment);
+      setVal("eur-sell-adj", a.eurSellAdjustment);
+      var es = byId("eur-show"); if (es) { es.checked = m.showEur !== false; }
+      var em = byId("eur-mode"); if (em) { em.value = m.eurShowMode || "both"; }
+    }
   }
   function setVal(id, v) {
     var el = byId(id);
@@ -751,50 +748,131 @@
   }
 
   function saveUsd() {
-    var buy = PriceValidator.toNumber(byId("usd-buy-adj").value);
-    var sel = PriceValidator.toNumber(byId("usd-sell-adj").value);
-    if (isNaN(buy)) { buy = 0; }
-    if (isNaN(sel)) { sel = 0; }
+    var bRes = parseAdjInput("usd-buy-adj");
+    var sRes = parseAdjInput("usd-sell-adj");
+    if (!bRes.ok || !sRes.ok) {
+      var bad = !bRes.ok ? bRes.raw : sRes.raw;
+      setCurStatus("usd-save-status", "Geçersiz sayı: " + bad + " (örn: 0,20 veya -0,50)", true);
+      toast("Geçersiz USD düzeltme değeri: " + bad);
+      return;
+    }
+    var buy = bRes.value;
+    var sel = sRes.value;
+    var showUsd = byId("usd-show") ? byId("usd-show").checked : true;
+    var usdMode = byId("usd-mode") ? byId("usd-mode").value : "both";
+
+    if (!state.adjustments) { state.adjustments = {}; }
+    state.adjustments.usdBuyAdjustment = buy;
+    state.adjustments.usdSellAdjustment = sel;
+    state.settings.showUsd = showUsd;
+    state.settings.usdShowMode = usdMode;
+    renderCurPreviews();
+    renderMarket();
+    setCurStatus("usd-save-status", "Kaydediliyor...", false);
+
     dbWriteMany("USD ayarlari", [
       ["update", "currencyAdjustments", { usdBuyAdjustment: buy, usdSellAdjustment: sel }],
       ["update", "settings", {
-        showUsd: byId("usd-show").checked,
-        usdShowMode: byId("usd-mode").value
+        showUsd: showUsd,
+        usdShowMode: usdMode
       }]
     ], function () {
+      usdDirty = false;
+      syncAdjustUi(true);
+      setCurStatus("usd-save-status", "Kaydedildi ✓", false);
       logOp("usd.ayar", buy + "/" + sel);
       toast("USD ayarlari kaydedildi");
-    });
-  }
-  function saveEur() {
-    var buy = PriceValidator.toNumber(byId("eur-buy-adj").value);
-    var sel = PriceValidator.toNumber(byId("eur-sell-adj").value);
-    if (isNaN(buy)) { buy = 0; }
-    if (isNaN(sel)) { sel = 0; }
-    dbWriteMany("EUR ayarlari", [
-      ["update", "currencyAdjustments", { eurBuyAdjustment: buy, eurSellAdjustment: sel }],
-      ["update", "settings", {
-        showEur: byId("eur-show").checked,
-        eurShowMode: byId("eur-mode").value
-      }]
-    ], function () {
-      logOp("eur.ayar", buy + "/" + sel);
-      toast("EUR ayarlari kaydedildi");
+    }, function (err) {
+      setCurStatus("usd-save-status", "Kaydedilemedi: " + writeErrorMessage(err), true);
     });
   }
 
+  function resetUsd() {
+    var b = byId("usd-buy-adj"), s = byId("usd-sell-adj");
+    if (b) { b.value = "0"; }
+    if (s) { s.value = "0"; }
+    usdDirty = true;
+    saveUsd();
+  }
+
+  function saveEur() {
+    var bRes = parseAdjInput("eur-buy-adj");
+    var sRes = parseAdjInput("eur-sell-adj");
+    if (!bRes.ok || !sRes.ok) {
+      var bad = !bRes.ok ? bRes.raw : sRes.raw;
+      setCurStatus("eur-save-status", "Geçersiz sayı: " + bad + " (örn: 0,20 veya -0,50)", true);
+      toast("Geçersiz EUR düzeltme değeri: " + bad);
+      return;
+    }
+    var buy = bRes.value;
+    var sel = sRes.value;
+    var showEur = byId("eur-show") ? byId("eur-show").checked : true;
+    var eurMode = byId("eur-mode") ? byId("eur-mode").value : "both";
+
+    if (!state.adjustments) { state.adjustments = {}; }
+    state.adjustments.eurBuyAdjustment = buy;
+    state.adjustments.eurSellAdjustment = sel;
+    state.settings.showEur = showEur;
+    state.settings.eurShowMode = eurMode;
+    renderCurPreviews();
+    renderMarket();
+    setCurStatus("eur-save-status", "Kaydediliyor...", false);
+
+    dbWriteMany("EUR ayarlari", [
+      ["update", "currencyAdjustments", { eurBuyAdjustment: buy, eurSellAdjustment: sel }],
+      ["update", "settings", {
+        showEur: showEur,
+        eurShowMode: eurMode
+      }]
+    ], function () {
+      eurDirty = false;
+      syncAdjustUi(true);
+      setCurStatus("eur-save-status", "Kaydedildi ✓", false);
+      logOp("eur.ayar", buy + "/" + sel);
+      toast("EUR ayarlari kaydedildi");
+    }, function (err) {
+      setCurStatus("eur-save-status", "Kaydedilemedi: " + writeErrorMessage(err), true);
+    });
+  }
+
+  function resetEur() {
+    var b = byId("eur-buy-adj"), s = byId("eur-sell-adj");
+    if (b) { b.value = "0"; }
+    if (s) { s.value = "0"; }
+    eurDirty = true;
+    saveEur();
+  }
+
   function renderCurPreviews() {
-    var usd = PriceEngine.calcUsd(state.market, state.adjustments);
-    var eur = PriceEngine.calcEur(state.market, state.adjustments);
+    var adj = {};
+    var k;
+    var baseAdj = state.adjustments || {};
+    for (k in baseAdj) {
+      if (baseAdj.hasOwnProperty(k)) { adj[k] = baseAdj[k]; }
+    }
+    if (usdDirty) {
+      var ub = parseAdjInput("usd-buy-adj"), us = parseAdjInput("usd-sell-adj");
+      if (ub.ok) { adj.usdBuyAdjustment = ub.value; }
+      if (us.ok) { adj.usdSellAdjustment = us.value; }
+    }
+    if (eurDirty) {
+      var eb = parseAdjInput("eur-buy-adj"), es = parseAdjInput("eur-sell-adj");
+      if (eb.ok) { adj.eurBuyAdjustment = eb.value; }
+      if (es.ok) { adj.eurSellAdjustment = es.value; }
+    }
+    var usd = PriceEngine.calcUsd(state.market, adj);
+    var eur = PriceEngine.calcEur(state.market, adj);
     var el = byId("usd-preview");
     if (el && usd.buy !== null) {
       el.innerHTML = "TV'de gorunecek: Alis <b>" + PriceFormatter.formatCurrencyTL(usd.buy) +
-        "</b> &middot; Satis <b>" + PriceFormatter.formatCurrencyTL(usd.sell) + "</b>";
+        "</b> &middot; Satis <b>" + PriceFormatter.formatCurrencyTL(usd.sell) + "</b>" +
+        (usdDirty ? " <span style='color:#d68910'>(kaydedilmedi)</span>" : "");
     } else if (el) { el.innerHTML = "Piyasa verisi bekleniyor."; }
     el = byId("eur-preview");
     if (el && eur.buy !== null) {
       el.innerHTML = "TV'de gorunecek: Alis <b>" + PriceFormatter.formatCurrencyTL(eur.buy) +
-        "</b> &middot; Satis <b>" + PriceFormatter.formatCurrencyTL(eur.sell) + "</b>";
+        "</b> &middot; Satis <b>" + PriceFormatter.formatCurrencyTL(eur.sell) + "</b>" +
+        (eurDirty ? " <span style='color:#d68910'>(kaydedilmedi)</span>" : "");
     } else if (el) { el.innerHTML = "Piyasa verisi bekleniyor."; }
   }
 
@@ -1141,12 +1219,6 @@
   function publishTheme(id) {
     var active = activeUiTheme();
     if (id === active) { toast("Bu tasar\u0131m zaten yay\u0131nda."); return; }
-    /* Yetki kontrolu (arayuz): Firebase kurallari yazmayi zaten yalnizca
-     * rootAdminUid'e acar; burada erken ve okunur uyari verilir. */
-    if (state.rootAdminUid && state.me && state.me.uid !== state.rootAdminUid) {
-      toast("Yay\u0131nlama yetkisi yaln\u0131zca root admin i\u00e7in ge\u00e7erlidir.");
-      return;
-    }
     if (!window.confirm('"' + themeName(id) + '" tasar\u0131m\u0131 T\u00dcM cihazlarda (TV, telefon, bilgisayar) aktif olacak. Onayl\u0131yor musunuz?')) {
       return;
     }
@@ -1445,11 +1517,29 @@
       byId("gr-buy").onchange = function () { if (this.checked) { setGoldReference("has_buy"); } };
       byId("gr-sell").onchange = function () { if (this.checked) { setGoldReference("has_sell"); } };
 
-      /* USD/EUR alanlari: odak cikinca otomatik kaydet */
-      bindAutoSave("usd-buy-adj", saveUsd);
-      bindAutoSave("usd-sell-adj", saveUsd);
-      bindAutoSave("eur-buy-adj", saveEur);
-      bindAutoSave("eur-sell-adj", saveEur);
+      /* USD/EUR alanlari: acik KAYDET / SIFIRLA dugmeleri, yazarken canli onizleme ve Enter ile kaydet */
+      function bindCurInput(id, isUsd) {
+        var el = byId(id);
+        if (!el) { return; }
+        el.oninput = function () {
+          if (isUsd) { usdDirty = true; } else { eurDirty = true; }
+          renderCurPreviews();
+        };
+        el.onkeydown = function (ev) {
+          if ((ev && (ev.keyCode === 13 || ev.key === "Enter"))) {
+            try { ev.preventDefault(); } catch (e) {}
+            if (isUsd) { saveUsd(); } else { saveEur(); }
+          }
+        };
+      }
+      bindCurInput("usd-buy-adj", true);
+      bindCurInput("usd-sell-adj", true);
+      bindCurInput("eur-buy-adj", false);
+      bindCurInput("eur-sell-adj", false);
+      var btnSaveUsd = byId("btn-save-usd"); if (btnSaveUsd) { btnSaveUsd.onclick = saveUsd; }
+      var btnResetUsd = byId("btn-reset-usd"); if (btnResetUsd) { btnResetUsd.onclick = resetUsd; }
+      var btnSaveEur = byId("btn-save-eur"); if (btnSaveEur) { btnSaveEur.onclick = saveEur; }
+      var btnResetEur = byId("btn-reset-eur"); if (btnResetEur) { btnResetEur.onclick = resetEur; }
       byId("usd-show").onchange = saveUsd;
       byId("usd-mode").onchange = saveUsd;
       byId("eur-show").onchange = saveEur;

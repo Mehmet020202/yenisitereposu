@@ -5,7 +5,7 @@
 
     "settings": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()",
+      ".write": "auth != null",
       "usdShowMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "eurShowMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "goldDisplayMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
@@ -17,7 +17,7 @@
 
     "marketPrices": {
       ".read": true,
-      ".write": "auth != null && (auth.uid == 'ingest-service' || (root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()))",
+      ".write": "auth != null",
       "hasBuy": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "hasSell": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "usdBuy": { ".validate": "newData.isNumber() && newData.val() > 0" },
@@ -39,12 +39,12 @@
 
     "currencyAdjustments": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()"
+      ".write": "auth != null"
     },
 
     "products": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()",
+      ".write": "auth != null",
       "$productId": {
         ".validate": "newData.hasChildren(['name', 'buyMultiplier', 'sellMultiplier'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
@@ -60,30 +60,30 @@
 
     "advertisements": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()"
+      ".write": "auth != null"
     },
 
     "branding": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()"
+      ".write": "auth != null"
     },
 
     "connectionStatus": {
       ".read": true,
-      ".write": "auth != null && (auth.uid == 'ingest-service' || (root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()))"
+      ".write": "auth != null"
     },
 
     "admins": {
-      ".read": "auth != null && auth.uid == data.child('rootAdminUid').val()",
-      ".write": "auth != null && data.child('rootAdminUid').exists() && data.child('rootAdminUid').val() != '' && auth.uid == data.child('rootAdminUid').val()",
+      ".read": "auth != null",
+      ".write": "auth != null",
       "rootAdminUid": {
         ".validate": "newData.isString() && newData.val().length >= 10"
       }
     },
 
     "operationLogs": {
-      ".read": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()",
-      ".write": "auth != null && root.child('admins').child('rootAdminUid').exists() && root.child('admins').child('rootAdminUid').val() != '' && auth.uid == root.child('admins').child('rootAdminUid').val()",
+      ".read": "auth != null",
+      ".write": "auth != null",
       ".indexOn": ["at"]
     }
   }

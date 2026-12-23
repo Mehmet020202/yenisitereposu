@@ -83,30 +83,40 @@
     <div class="section" id="sec-usd" style="display:none">
       <h2>USD Ayarlar&#305; (Sabit TL D&#252;zeltmesi)</h2>
       <label>USD Al&#305;&#351; D&#252;zeltmesi (TL, örn: 0,20 veya -0,50)</label>
-      <input type="text" id="usd-buy-adj">
+      <input type="text" id="usd-buy-adj" inputmode="decimal" placeholder="0,00">
       <label>USD Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="usd-sell-adj">
+      <input type="text" id="usd-sell-adj" inputmode="decimal" placeholder="0,00">
       <label class="check-line"><input type="checkbox" id="usd-show" checked> USD TV'de g&#246;sterilsin</label>
       <select id="usd-mode">
         <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
         <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
         <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
       </select>
+      <div class="dc-actions">
+        <button class="btn" id="btn-save-usd" type="button">KAYDET</button>
+        <button class="btn btn-ghost" id="btn-reset-usd" type="button">SIFIRLA (0)</button>
+        <span id="usd-save-status" class="muted"></span>
+      </div>
       <div id="usd-preview" class="preview-box"></div>
     </div>
 
     <div class="section" id="sec-eur" style="display:none">
       <h2>EUR Ayarlar&#305; (Sabit TL D&#252;zeltmesi)</h2>
       <label>EUR Al&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="eur-buy-adj">
+      <input type="text" id="eur-buy-adj" inputmode="decimal" placeholder="0,00">
       <label>EUR Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="eur-sell-adj">
+      <input type="text" id="eur-sell-adj" inputmode="decimal" placeholder="0,00">
       <label class="check-line"><input type="checkbox" id="eur-show" checked> EUR TV'de g&#246;sterilsin</label>
       <select id="eur-mode">
         <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
         <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
         <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
       </select>
+      <div class="dc-actions">
+        <button class="btn" id="btn-save-eur" type="button">KAYDET</button>
+        <button class="btn btn-ghost" id="btn-reset-eur" type="button">SIFIRLA (0)</button>
+        <span id="eur-save-status" class="muted"></span>
+      </div>
       <div id="eur-preview" class="preview-box"></div>
     </div>
 
@@ -174,7 +184,7 @@
 
     <div class="section" id="sec-users" style="display:none">
       <h2>Kullan&#305;c&#305; ve G&#252;venlik</h2>
-      <p class="muted">Yazma yetkisi Firebase Security Rules ile <b>rootAdminUid</b> olarak belirlenen kullan&#305;c&#305;ya ba&#287;l&#305;d&#305;r.</p>
+      <p class="muted">Yazma yetkisi Firebase Authentication ile e-posta/&#351;ifre giri&#351;i yapm&#305;&#351; y&#246;netici hesab&#305;na aittir.</p>
       <label>Root Admin UID</label>
       <input type="text" id="admin-uid-input" placeholder="Firebase Console - Authentication - UID">
       <button class="btn" id="btn-save-admin">KAYDET</button>

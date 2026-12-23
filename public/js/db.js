@@ -201,7 +201,10 @@ var AppDb = (function () {
     var sourceGeneration = 0;
     var stopPoll = null;
     var initialTimer = null;
+    var staleCheckTimer = null;
+    var lastEventAt = Date.now();
     var lastValue = null;
+    var lastValueSig = "";
     var hasValue = false;
 
     function warn(message) {
@@ -230,6 +233,8 @@ var AppDb = (function () {
     function emitValue() {
       if (!hasValue) { return; }
       connected = true;
+      lastEventAt = Date.now();
+      try { lastValueSig = JSON.stringify(lastValue); } catch (e) {}
       if (stopPoll) { stopPoll(); stopPoll = null; }
       if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
       try { handler(lastValue, null); } catch (e) {
@@ -335,7 +340,25 @@ var AppDb = (function () {
     initialTimer = setTimeout(function () {
       initialTimer = null;
       startPolling();
-    }, 12000);
+    }, 2500);
+    /* Mobil NAT sessiz kopmalarina karsi 15 sn'de bir hafif canlilik/degisim kontrolu */
+    if (typeof setInterval === "function") {
+      staleCheckTimer = setInterval(function () {
+        if (stopped || !hasValue || stopPoll) { return; }
+        if (Date.now() - lastEventAt < 15000) { return; }
+        restGet(path, function (value, error) {
+          if (stopped || error) { return; }
+          var nextSig = "";
+          try { nextSig = JSON.stringify(value); } catch (e) {}
+          lastEventAt = Date.now();
+          if (nextSig !== lastValueSig) {
+            lastValue = value;
+            hasValue = true;
+            emitValue();
+          }
+        });
+      }, 15000);
+    }
     streamToken(false, function (token, error) {
       if (stopped) { return; }
       if (error) {
@@ -349,6 +372,7 @@ var AppDb = (function () {
     return function () {
       stopped = true;
       if (initialTimer) { clearTimeout(initialTimer); initialTimer = null; }
+      if (staleCheckTimer) { clearInterval(staleCheckTimer); staleCheckTimer = null; }
       if (stopPoll) { stopPoll(); stopPoll = null; }
       closeStream();
     };
