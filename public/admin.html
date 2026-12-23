@@ -27,7 +27,7 @@
     <button class="menu-item" data-section="sec-tvview">6. G&#246;r&#252;n&#252;m, &#304;leti&#351;im ve IBAN</button>
     <button class="menu-item" data-section="sec-ads">7. Reklam Y&#246;netimi</button>
     <button class="menu-item" data-section="sec-branding">8. Logo ve Marka</button>
-    <button class="menu-item" data-section="sec-datacenter">9. Veri Merkezi (1 - 2 - 3)</button>
+    <button class="menu-item" data-section="sec-datacenter">9. Veri Merkezi (1 - 2 - 3 - 4)</button>
     <button class="menu-item" data-section="sec-conn">10. Ba&#287;lant&#305; Durumu</button>
     <button class="menu-item" data-section="sec-themes">11. Kullan&#305;c&#305; Ekran&#305; Tasar&#305;m&#305;</button>
     <button class="menu-item" data-section="sec-logs">12. &#304;&#351;lem Ge&#231;mi&#351;i</button>
@@ -230,9 +230,9 @@
       </div>
     </div>
 
-    <!-- VERİ MERKEZİ SEÇİMİ (1 - 2 - 3) -->
+    <!-- VERİ MERKEZİ SEÇİMİ (1 - 2 - 3 - 4) -->
     <div class="section" id="sec-datacenter" style="display:none">
-      <h2>Veri Merkezi Se&#231;imi (1 - 2 - 3)</h2>
+      <h2>Veri Merkezi Se&#231;imi (1 - 2 - 3 - 4)</h2>
       <p class="muted">Bir veri merkezinde veri kesilirse buradan di&#287;erini se&#231;ebilirsiniz. Se&#231;iminiz kaydedildi&#287;inde t&#252;m TV ve kullan&#305;c&#305; ekranlar&#305;na an&#305;nda yans&#305;r.</p>
 
       <div class="dc-list" id="dc-list">
@@ -260,6 +260,15 @@
           <span class="dc-info">
             <span class="dc-title">Anl&#305;k Alt&#305;n Fiyatlar&#305; - Kapal&#305;&#231;ar&#351;&#305; <span class="dc-badge dc-badge-3">Yedek 2</span></span>
             <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.anlikaltinfiyatlari.com) &bull; Has Alt&#305;n + USD/EUR + ONS</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-elazig_sarrafiye" for="dc-radio-elazig_sarrafiye">
+          <input type="radio" name="priceDataCenter" id="dc-radio-elazig_sarrafiye" value="elazig_sarrafiye">
+          <span class="dc-num dc-num-4">4</span>
+          <span class="dc-info">
+            <span class="dc-title">Elaz&#305;&#287; Sarrafiye (KUR) <span class="dc-badge dc-badge-4">Yedek 3</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket-kv.sarrafiye.net) &bull; Has Alt&#305;n (KUR) + USD/EUR + ONS</span>
           </span>
         </label>
       </div>

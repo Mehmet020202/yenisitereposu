@@ -8,7 +8,8 @@
  *     - harem       (Ana)     : Harem Altın WebSocket (socket.haremaltin.com)
  *     - altin_app   (Yedek 1) : Altın.app WebSocket (s.altin.app)
  *     - canlidoviz  (Yedek 2) : Canlı Döviz HTTP/HTML (canlidoviz.com)
- *     - anlik_altin (Yedek 3) : Anlık Altın / Kapalıçarşı WebSocket (socket.anlikaltinfiyatlari.com)
+ *     - anlik_altin      (Yedek 3) : Anlık Altın / Kapalıçarşı WebSocket (socket.anlikaltinfiyatlari.com)
+ *     - elazig_sarrafiye (Yedek 4) : Elazığ Sarrafiye / KUR WebSocket (wss://socket-kv.sarrafiye.net)
  *
  * KURALLAR:
  *   - Seçili veri merkezi için Cloud Run fiyatı taze ise tarayıcı yedeği ASLA başlatılmaz.
@@ -64,16 +65,27 @@ var FallbackManager = (function () {
       label: "3 - Anlık Altın / Kapalıçarşı (Yedek 2 - WebSocket)",
       subtitle: "Canlı WebSocket akışı (socket.anlikaltinfiyatlari.com) • Has Altın + USD/EUR",
       type: "websocket"
+    },
+    elazig_sarrafiye: {
+      id: "elazig_sarrafiye",
+      code: "4",
+      badge: "Yedek 3",
+      name: "Elazığ Sarrafiye (KUR)",
+      shortLabel: "4 - Elazığ Sarrafiye (Yedek 3)",
+      label: "4 - Elazığ Sarrafiye / KUR (Yedek 3 - WebSocket)",
+      subtitle: "Canlı WebSocket akışı (socket-kv.sarrafiye.net) • Has Altın (KUR) + USD/EUR + ONS",
+      type: "websocket"
     }
   };
 
-  var DATA_CENTER_ORDER = ["altin_app", "canlidoviz", "anlik_altin"];
+  var DATA_CENTER_ORDER = ["altin_app", "canlidoviz", "anlik_altin", "elazig_sarrafiye"];
 
   function normalizeDataCenter(val) {
     var s = String(val || "").replace(/^\s+|\s+$/g, "");
     if (s === "1") { return "altin_app"; }
     if (s === "2") { return "canlidoviz"; }
     if (s === "3") { return "anlik_altin"; }
+    if (s === "4") { return "elazig_sarrafiye"; }
     if (s === "0" || !s) { return "harem"; }
     return DATA_CENTERS.hasOwnProperty(s) ? s : "harem";
   }
@@ -284,6 +296,46 @@ var FallbackManager = (function () {
     return out;
   }
 
+  /* Yedek 4: Elazığ Sarrafiye - KUR (wss://socket-kv.sarrafiye.net) */
+  function parseElazigSarrafiyePayload(payload) {
+    var out = {};
+    if (!payload) { return out; }
+    var data = payload;
+    if (typeof payload === "string") {
+      try { data = JSON.parse(payload); } catch (e) { return out; }
+    }
+    if (!data || typeof data !== "object") { return out; }
+    var root = (data.data && typeof data.data === "object") ? data.data : data;
+    var b, s;
+    if (root.ALTIN && typeof root.ALTIN === "object") {
+      b = parsePriceNumber(root.ALTIN.alis);
+      s = parsePriceNumber(root.ALTIN.satis);
+      if (isFiniteNum(b) && b > 0) { out.hasBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.hasSell = s; }
+    }
+    if (root.USDTRY && typeof root.USDTRY === "object") {
+      b = parsePriceNumber(root.USDTRY.alis);
+      s = parsePriceNumber(root.USDTRY.satis);
+      if (isFiniteNum(b) && b > 0) { out.usdBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.usdSell = s; }
+    }
+    if (root.EURTRY && typeof root.EURTRY === "object") {
+      b = parsePriceNumber(root.EURTRY.alis);
+      s = parsePriceNumber(root.EURTRY.satis);
+      if (isFiniteNum(b) && b > 0) { out.eurBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.eurSell = s; }
+    }
+    if (root.ONS && typeof root.ONS === "object") {
+      b = parsePriceNumber(root.ONS.alis);
+      s = parsePriceNumber(root.ONS.satis);
+      if (isFiniteNum(b) && b > 0) { out.onsBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.onsSell = s; }
+      if (!out.onsBuy && out.onsSell) { out.onsBuy = out.onsSell; }
+      if (!out.onsSell && out.onsBuy) { out.onsSell = out.onsBuy; }
+    }
+    return out;
+  }
+
   /* Cloud Run verisinin güncellik kontrolü */
   function isCloudFresh(market, nowMs, staleLimitMs) {
     if (!market || typeof market !== "object") { return false; }
@@ -322,7 +374,7 @@ var FallbackManager = (function () {
     /* Seçili veri merkezi durumu */
     var selectedDataCenter = normalizeDataCenter(options.dataCenter || "harem");
     var activeProvider = selectedDataCenter;
-    var FAILOVER_ORDER = ["altin_app", "anlik_altin", "canlidoviz"];
+    var FAILOVER_ORDER = ["altin_app", "anlik_altin", "elazig_sarrafiye", "canlidoviz"];
     var consecutiveErrors = 0;
     var canlidovizIntervalSec = Math.max(5, Math.min(3600, parseInt(options.canlidovizIntervalSec, 10) || 60));
 
@@ -894,6 +946,81 @@ var FallbackManager = (function () {
       });
     }
 
+    /* =====================================================================
+     * BAĞLANTI 4 (YEDEK 3): ELAZIĞ SARRAFİYE - KUR (wss://socket-kv.sarrafiye.net)
+     * ===================================================================== */
+    function connectElazigSarrafiyeSocket(ioFn) {
+      socket = ioFn("wss://socket-kv.sarrafiye.net", {
+        transports: ["websocket"],
+        reconnection: false,
+        timeout: 15000,
+        forceNew: true
+      });
+
+      var s = socket;
+
+      function onPricePayload(payload) {
+        if (socket !== s || activeProvider !== "elazig_sarrafiye") { return; }
+        try {
+          var data = payload;
+          if (typeof payload === "string") {
+            data = JSON.parse(payload);
+          }
+          var parsed = parseElazigSarrafiyePayload(data);
+          var rawDirs = {};
+          var root = (data && data.data && typeof data.data === "object") ? data.data : data;
+          var dirMap = [
+            { sym: "ALTIN", buyDir: "hasBuyDir", sellDir: "hasSellDir" },
+            { sym: "USDTRY", buyDir: "usdBuyDir", sellDir: "usdSellDir" },
+            { sym: "EURTRY", buyDir: "eurBuyDir", sellDir: "eurSellDir" },
+            { sym: "ONS", buyDir: "onsBuyDir", sellDir: "onsSellDir" }
+          ];
+          var i, dm, rec;
+          if (root && typeof root === "object") {
+            for (i = 0; i < dirMap.length; i++) {
+              dm = dirMap[i];
+              rec = root[dm.sym];
+              if (rec && rec.dir && typeof rec.dir === "object") {
+                if (rec.dir.alis_dir === "up" || rec.dir.alis_dir === "down") {
+                  rawDirs[dm.buyDir] = rec.dir.alis_dir;
+                }
+                if (rec.dir.satis_dir === "up" || rec.dir.satis_dir === "down") {
+                  rawDirs[dm.sellDir] = rec.dir.satis_dir;
+                }
+              }
+            }
+          }
+          var rawMetaTime = (data && data.meta) ? Number(data.meta.time) : 0;
+          commitNormalizedPrices(parsed, rawDirs, rawMetaTime, "elazig_sarrafiye");
+        } catch (e) {}
+      }
+
+      s.on("connect", function () {
+        if (socket !== s) { return; }
+        socketState = "connected";
+        retryDelayMs = 2000;
+        lastError = "";
+        consecutiveErrors = 0;
+        claimLeadership(Date.now());
+        startLeaderHeartbeat(function () { return socket === s && socketState === "connected"; });
+        onStatus({ source: activeSource, socket: socketState, provider: "elazig_sarrafiye", error: lastError });
+      });
+
+      s.on("price_changed", onPricePayload);
+      s.on("price_changes", onPricePayload);
+
+      s.on("disconnect", function () {
+        if (socket !== s) { return; }
+        stopFallback("disconnect");
+        scheduleRetry();
+      });
+
+      s.on("connect_error", function (err) {
+        if (socket !== s) { return; }
+        handleProviderFailure("connect_error", (err && err.message) ? String(err.message) : "Bağlantı hatası");
+      });
+    }
+
     /* Seçili Veri Merkezine Bağlanma */
     function connectProvider(nowMs, ignoreLeader) {
       if (isDestroyed) { return; }
@@ -917,6 +1044,8 @@ var FallbackManager = (function () {
           connectAltinAppSocket(ioFn);
         } else if (activeProvider === "anlik_altin") {
           connectAnlikAltinSocket(ioFn);
+        } else if (activeProvider === "elazig_sarrafiye") {
+          connectElazigSarrafiyeSocket(ioFn);
         } else {
           connectHaremSocket(ioFn);
         }
@@ -1117,6 +1246,7 @@ var FallbackManager = (function () {
     parseCanlidovizHasHtml: parseCanlidovizHasHtml,
     parseCanlidovizCurrenciesHtml: parseCanlidovizCurrenciesHtml,
     parseAnlikAltinPayload: parseAnlikAltinPayload,
+    parseElazigSarrafiyePayload: parseElazigSarrafiyePayload,
     isCloudFresh: isCloudFresh,
     isCloudFreshForSelection: isCloudFreshForSelection,
     create: create

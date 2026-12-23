@@ -12,7 +12,7 @@
       "goldRoundStep": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 5 || newData.val() == 10)" },
       "activeUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
       "prevUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
-      "priceDataCenter": { ".validate": "newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/)" },
+      "priceDataCenter": { ".validate": "newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin|elazig_sarrafiye)$/)" },
       "canlidovizIntervalSec": { ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 3600" },
       "hasPriceOffset": { ".validate": "newData.isNumber() && newData.val() >= -50000 && newData.val() <= 50000" }
     },
@@ -30,7 +30,7 @@
       "onsSell": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() > 0)" },
       "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "source": { ".validate": "newData.isString() && newData.val().matches(/^(harem|browser-fallback|admin-live-sync)$/)" },
-      "provider": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/))" },
+      "provider": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin|elazig_sarrafiye)$/))" },
       "marketTime": { ".validate": "!newData.exists() || newData.isNumber()" },
       "hasBuyDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },
       "hasSellDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },

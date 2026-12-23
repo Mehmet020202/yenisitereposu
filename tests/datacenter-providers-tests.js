@@ -265,15 +265,21 @@ t("4. Veri merkezi geçişi: Cloud Harem taze olsa bile Yedek 1 seçilince hemen
   assert.strictEqual(socketInstances.length, 2);
   assert.strictEqual(socketInstances[1].url, "https://socket.anlikaltinfiyatlari.com");
 
-  // Cloud Run da anlik_altin'a geçip taze veri yazarsa tarayıcı soketi kapanır
+  // Admin Yedek 4'e (elazig_sarrafiye) geçti -> eski soket kapanır, yeni soket açılır
+  mgr.setDataCenter("elazig_sarrafiye");
+  assert.strictEqual(socketInstances[1].disconnectCalled, true);
+  assert.strictEqual(socketInstances.length, 3);
+  assert.strictEqual(socketInstances[2].url, "wss://socket-kv.sarrafiye.net");
+
+  // Cloud Run da elazig_sarrafiye'ye geçip taze veri yazarsa tarayıcı soketi kapanır
   mgr.onCloudMarket({
     hasBuy: 6310,
     hasSell: 6330,
     updatedAt: Date.now(),
     source: "harem",
-    provider: "anlik_altin"
+    provider: "elazig_sarrafiye"
   });
-  assert.strictEqual(socketInstances[1].disconnectCalled, true);
+  assert.strictEqual(socketInstances[2].disconnectCalled, true);
   assert.strictEqual(mgr.getActiveSource(), "cloud");
 
   mgr.destroy();
@@ -312,6 +318,98 @@ t("6. FallbackManager ONS ayrıştırıcıları (Altın.app, Canlı Döviz, Anl�
   const c = FallbackManager.parseAnlikAltinPayload({ ONS: { alis: "3604.95", satis: "3604.95" } });
   assert.strictEqual(c.onsBuy, 3604.95);
   assert.strictEqual(c.onsSell, 3604.95);
+});
+
+t("7. Yedek 3 (Elazığ Sarrafiye / KUR) socket, yön okları ve price_changed/price_changes akışı", () => {
+  socketInstances.length = 0;
+  mockStorage.clear();
+  let lastMarket = null;
+
+  assert.strictEqual(FallbackManager.normalizeDataCenter("4"), "elazig_sarrafiye");
+  assert.strictEqual(FallbackManager.normalizeDataCenter("elazig_sarrafiye"), "elazig_sarrafiye");
+  assert.strictEqual(BackupProviders.normalizeDataCenter("4"), "elazig_sarrafiye");
+  assert.strictEqual(BackupProviders.normalizeDataCenter("elazig_sarrafiye"), "elazig_sarrafiye");
+
+  const mgr = FallbackManager.create({
+    role: "tv",
+    dataCenter: "elazig_sarrafiye",
+    onPrice(m) { lastMarket = m; }
+  });
+
+  mgr.maybeStartFallback(Date.now());
+  assert.strictEqual(socketInstances.length, 1);
+  assert.strictEqual(socketInstances[0].url, "wss://socket-kv.sarrafiye.net");
+  assert.deepStrictEqual(socketInstances[0].opts.transports, ["websocket"]);
+
+  socketInstances[0].simulateConnect();
+  const ts1 = Date.now() - 2000;
+  socketInstances[0].simulateEvent("price_changed", {
+    meta: { time: ts1 },
+    data: {
+      ALTIN: { alis: "6033.400", satis: "6052.390", dir: { alis_dir: "up", satis_dir: "up" } },
+      ONS: { alis: "3597.00", satis: "3597.40", dir: { alis_dir: "up", satis_dir: "up" } },
+      USDTRY: { alis: "51.4830", satis: "51.5440", dir: { alis_dir: "up", satis_dir: "down" } },
+      EURTRY: { alis: "54.845", satis: "54.987", dir: { alis_dir: "up", satis_dir: "up" } }
+    }
+  });
+
+  assert.ok(lastMarket);
+  assert.strictEqual(lastMarket.hasBuy, 6033.4);
+  assert.strictEqual(lastMarket.hasSell, 6052.39);
+  assert.strictEqual(lastMarket.onsBuy, 3597);
+  assert.strictEqual(lastMarket.onsSell, 3597.4);
+  assert.strictEqual(lastMarket.usdBuy, 51.483);
+  assert.strictEqual(lastMarket.usdSell, 51.544);
+  assert.strictEqual(lastMarket.eurBuy, 54.845);
+  assert.strictEqual(lastMarket.eurSell, 54.987);
+  assert.strictEqual(lastMarket.hasBuyDir, "up");
+  assert.strictEqual(lastMarket.usdSellDir, "down");
+  assert.strictEqual(lastMarket.provider, "elazig_sarrafiye");
+  assert.strictEqual(lastMarket.source, "browser-fallback");
+  assert.strictEqual(lastMarket.marketTime, ts1);
+
+  const ts2 = Date.now();
+  socketInstances[0].simulateEvent("price_changes", JSON.stringify({
+    meta: { time: ts2 },
+    data: {
+      ALTIN: { alis: "6035.100", satis: "6054.200", dir: { alis_dir: "up", satis_dir: "down" } }
+    }
+  }));
+  assert.strictEqual(lastMarket.hasBuy, 6035.1);
+  assert.strictEqual(lastMarket.hasSell, 6054.2);
+  assert.strictEqual(lastMarket.hasSellDir, "down");
+  assert.strictEqual(lastMarket.marketTime, ts2);
+
+  mgr.destroy();
+});
+
+t("8. Cloud backup-providers.js parseElazigSarrafiyePayload eşliği", () => {
+  const wrapped = BackupProviders.parseElazigSarrafiyePayload({
+    meta: { time: Date.now() },
+    data: {
+      ALTIN: { alis: "6037.170", satis: "6055.320" },
+      USDTRY: { alis: "51.084", satis: "51.954" },
+      EURTRY: { alis: "54.436", satis: "55.383" },
+      ONS: { alis: "3600.00", satis: "3600.40" }
+    }
+  });
+  assert.strictEqual(wrapped.hasBuy, 6037.17);
+  assert.strictEqual(wrapped.hasSell, 6055.32);
+  assert.strictEqual(wrapped.usdBuy, 51.084);
+  assert.strictEqual(wrapped.usdSell, 51.954);
+  assert.strictEqual(wrapped.eurBuy, 54.436);
+  assert.strictEqual(wrapped.eurSell, 55.383);
+  assert.strictEqual(wrapped.onsBuy, 3600);
+  assert.strictEqual(wrapped.onsSell, 3600.4);
+
+  const directJson = BackupProviders.parseElazigSarrafiyePayload(JSON.stringify({
+    ALTIN: { alis: "6.030,50", satis: "6.050,75" },
+    ONS: { alis: "3601.20" }
+  }));
+  assert.strictEqual(directJson.hasBuy, 6030.5);
+  assert.strictEqual(directJson.hasSell, 6050.75);
+  assert.strictEqual(directJson.onsBuy, 3601.2);
+  assert.strictEqual(directJson.onsSell, 3601.2);
 });
 
 if (failed > 0) {

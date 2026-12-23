@@ -4,6 +4,7 @@
  * Yedek 1: Altın.app (s.altin.app - Socket.IO "c" olayı)
  * Yedek 2: Canlı Döviz - Kapalı Çarşı (canlidoviz.com - HTTPS HTML)
  * Yedek 3: Anlık Altın Fiyatları - Kapalıçarşı (socket.anlikaltinfiyatlari.com)
+ * Yedek 4: Elazığ Sarrafiye - KUR (wss://socket-kv.sarrafiye.net)
  * ===================================================================== */
 
 "use strict";
@@ -14,7 +15,8 @@ const VALID_PROVIDERS = {
   harem: true,
   altin_app: true,
   canlidoviz: true,
-  anlik_altin: true
+  anlik_altin: true,
+  elazig_sarrafiye: true
 };
 
 function normalizeDataCenter(val) {
@@ -22,6 +24,7 @@ function normalizeDataCenter(val) {
   if (s === "1") return "altin_app";
   if (s === "2") return "canlidoviz";
   if (s === "3") return "anlik_altin";
+  if (s === "4") return "elazig_sarrafiye";
   if (s === "0" || !s) return "harem";
   return VALID_PROVIDERS[s] ? s : "harem";
 }
@@ -157,6 +160,45 @@ function parseAnlikAltinPayload(response) {
   return out;
 }
 
+/* Yedek 4: Elazığ Sarrafiye - KUR (wss://socket-kv.sarrafiye.net) */
+function parseElazigSarrafiyePayload(payload) {
+  const out = {};
+  if (!payload) return out;
+  let data = payload;
+  if (typeof payload === "string") {
+    try { data = JSON.parse(payload); } catch (e) { return out; }
+  }
+  if (!data || typeof data !== "object") return out;
+  const root = (data.data && typeof data.data === "object") ? data.data : data;
+  if (root.ALTIN && typeof root.ALTIN === "object") {
+    const b = parsePriceNumber(root.ALTIN.alis);
+    const s = parsePriceNumber(root.ALTIN.satis);
+    if (Number.isFinite(b) && b > 0) out.hasBuy = b;
+    if (Number.isFinite(s) && s > 0) out.hasSell = s;
+  }
+  if (root.USDTRY && typeof root.USDTRY === "object") {
+    const b = parsePriceNumber(root.USDTRY.alis);
+    const s = parsePriceNumber(root.USDTRY.satis);
+    if (Number.isFinite(b) && b > 0) out.usdBuy = b;
+    if (Number.isFinite(s) && s > 0) out.usdSell = s;
+  }
+  if (root.EURTRY && typeof root.EURTRY === "object") {
+    const b = parsePriceNumber(root.EURTRY.alis);
+    const s = parsePriceNumber(root.EURTRY.satis);
+    if (Number.isFinite(b) && b > 0) out.eurBuy = b;
+    if (Number.isFinite(s) && s > 0) out.eurSell = s;
+  }
+  if (root.ONS && typeof root.ONS === "object") {
+    const b = parsePriceNumber(root.ONS.alis);
+    const s = parsePriceNumber(root.ONS.satis);
+    if (Number.isFinite(b) && b > 0) out.onsBuy = b;
+    if (Number.isFinite(s) && s > 0) out.onsSell = s;
+    if (!out.onsBuy && out.onsSell) out.onsBuy = out.onsSell;
+    if (!out.onsSell && out.onsBuy) out.onsSell = out.onsBuy;
+  }
+  return out;
+}
+
 function fetchHttpsText(url, timeoutMs) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
@@ -214,5 +256,6 @@ module.exports = {
   parseCanlidovizHasHtml,
   parseCanlidovizCurrenciesHtml,
   parseAnlikAltinPayload,
+  parseElazigSarrafiyePayload,
   fetchCanlidovizAll
 };

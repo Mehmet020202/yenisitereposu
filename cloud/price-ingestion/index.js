@@ -591,6 +591,49 @@ function connectAnlikAltin() {
   }
 }
 
+function connectElazigSarrafiye() {
+  if (shuttingDown || haremSocket) return;
+  clearReconnectTimer();
+  let socket = null;
+  try {
+    const url = process.env.ELAZIG_SOCKET_URL || "wss://socket-kv.sarrafiye.net";
+    log("info", "Elazig Sarrafiye / KUR (Yedek 3) baglantisi baslatiliyor", { url: safeUrl(url) });
+    socket = io(url, {
+      transports: ["websocket"],
+      reconnection: false,
+      forceNew: true,
+      timeout: 15000
+    });
+    haremSocket = socket;
+    const onElazigData = (ev) => (payload) => {
+      if (haremSocket !== socket || activeDataCenter !== "elazig_sarrafiye") return;
+      handleNormalizedProviderPrices(
+        BackupProviders.parseElazigSarrafiyePayload(payload),
+        "elazig_sarrafiye:" + ev,
+        "elazig_sarrafiye"
+      );
+    };
+    socket.on("connect", () => {
+      if (haremSocket !== socket || activeDataCenter !== "elazig_sarrafiye") return;
+      onSocketConnected(socket);
+    });
+    socket.on("price_changed", onElazigData("price_changed"));
+    socket.on("price_changes", onElazigData("price_changes"));
+    socket.on("disconnect", (reason) => {
+      if (haremSocket !== socket) return;
+      onSocketDisconnected(socket, reason);
+    });
+    socket.on("connect_error", (err) => {
+      if (haremSocket !== socket) return;
+      onSocketConnectError(socket, err);
+    });
+  } catch (e) {
+    detachSocket(socket, "connect-failed");
+    socketState = "error";
+    scheduleReconnect("connect-failed");
+  }
+}
+
 function startCanlidovizPolling() {
   if (shuttingDown) return;
   clearReconnectTimer();
@@ -631,6 +674,7 @@ function connectActiveProvider() {
   if (activeDataCenter === "altin_app") return connectAltinApp();
   if (activeDataCenter === "canlidoviz") return startCanlidovizPolling();
   if (activeDataCenter === "anlik_altin") return connectAnlikAltin();
+  if (activeDataCenter === "elazig_sarrafiye") return connectElazigSarrafiye();
   return connectHarem();
 }
 

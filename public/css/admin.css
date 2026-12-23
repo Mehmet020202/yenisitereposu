@@ -393,6 +393,7 @@ html, body {
 .dc-num-1 { background: #1d6fa5; }
 .dc-num-2 { background: #d68910; color: #1b1d26; }
 .dc-num-3 { background: #1e9e5a; }
+.dc-num-4 { background: #7b3fa0; }
 .dc-info { display: flex; flex-direction: column; min-width: 0; }
 .dc-title { font-size: 14px; font-weight: bold; color: #1b1d26; }
 .dc-sub { font-size: 12px; color: #667; margin-top: 3px; }
@@ -410,6 +411,7 @@ html, body {
 .dc-badge-1 { background: #e3f1fb; color: #155a8a; }
 .dc-badge-2 { background: #fdf3e3; color: #8a5600; }
 .dc-badge-3 { background: #e4f7ec; color: #147a43; }
+.dc-badge-4 { background: #f3e8fa; color: #5e2a84; }
 .dc-actions { margin: 12px 0; }
 .dc-actions .btn { margin-right: 10px; }
 #dc-interval-input {

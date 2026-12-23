@@ -1508,7 +1508,7 @@
     }
   }
 
-  /* ---------- VERI MERKEZI SECIMI (1 - 2 - 3) ---------- */
+  /* ---------- VERI MERKEZI SECIMI (1 - 2 - 3 - 4) ---------- */
   var dcUserDirty = false;
 
   function resolveUiDataCenter(val) {
@@ -1528,7 +1528,7 @@
   }
 
   function updateDcCardHighlight(selectedId) {
-    var ids = ["altin_app", "canlidoviz", "anlik_altin"];
+    var ids = ["altin_app", "canlidoviz", "anlik_altin", "elazig_sarrafiye"];
     var i, opt;
     for (i = 0; i < ids.length; i++) {
       opt = byId("dc-opt-" + ids[i]);
