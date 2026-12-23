@@ -481,6 +481,7 @@
    * kontrollu bicimde tarayici yedegini acar, Cloud geri geldiginde ise derhal kapatir. */
   function subscribeAll() {
     var sseSettingsGot = false, sseProductsGot = false;
+    var lastCurTs = 0, lastBrandTs = 0, lastAdsTs = 0;
 
     function applyMarket(v, fromSse, err) {
       if (err || !v) { return; }
@@ -496,6 +497,35 @@
         renderAll();
       }
     }
+    function applyAdjustments(v, err) {
+      if (err) { return; }
+      state.adjustments = v || {};
+      if (hasKeys(state.adjustments)) {
+        try { if (AppDb.safeSet) { AppDb.safeSet("altug_adj_cache", JSON.stringify(state.adjustments)); } } catch (e) {}
+      }
+      renderCurrencies(); renderTheme2();
+    }
+    function applyAds(v, err) {
+      if (err) { return; }
+      state.ads = v || {};
+      var sig = "";
+      try { sig = JSON.stringify(state.ads); } catch (e) { sig = String(Date.now()); }
+      if (sig !== lastAdsSig) {
+        lastAdsSig = sig;
+        startAdRotation();
+      }
+    }
+    function applyBranding(v, err) {
+      if (err) { return; }
+      state.branding = v || {};
+      var logo = byId("tv-logo"), brand = byId("tv-brand-name");
+      if (logo) {
+        if (v && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
+        else { logo.style.display = "none"; logo.removeAttribute("src"); }
+      }
+      if (brand && v && v.name) { setText("tv-brand-name", v.name); }
+      renderTheme2();
+    }
     function applySettings(v, fromSse, err) {
       if (err) { return; }
       if (!v && hasKeys(state.settings)) { return; }
@@ -503,6 +533,18 @@
       state.settings = v || {};
       if (hasKeys(state.settings)) {
         try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
+      }
+      if (state.settings.currencyUpdatedAt && state.settings.currencyUpdatedAt !== lastCurTs) {
+        lastCurTs = state.settings.currencyUpdatedAt;
+        if (fromSse) { AppDb.once("currencyAdjustments", applyAdjustments); }
+      }
+      if (state.settings.brandingUpdatedAt && state.settings.brandingUpdatedAt !== lastBrandTs) {
+        lastBrandTs = state.settings.brandingUpdatedAt;
+        if (fromSse) { AppDb.once("branding", applyBranding); }
+      }
+      if (state.settings.adsUpdatedAt && state.settings.adsUpdatedAt !== lastAdsTs) {
+        lastAdsTs = state.settings.adsUpdatedAt;
+        if (fromSse) { AppDb.once("advertisements", applyAds); }
       }
       if (fallbackMgr && fallbackMgr.setDataCenter) {
         var rawDc = state.settings.priceDataCenter;
@@ -530,45 +572,15 @@
     AppDb.once("settings", function (v, err) { if (!err && !sseSettingsGot && v) { applySettings(v, false, err); } });
     AppDb.once("marketPrices", function (v, err) { if (!err && v) { applyMarket(v, false, err); } });
 
-    /* Multi-tab baglanti limiti: TV sadece 2 SSE acar (settings, products);
-     * canli fiyat akisi ayri host uzerinden WebSocket ile gelir. */
-    AppDb.subscribe("settings", function (v, err) { applySettings(v, true, err); }, 5000);
-    AppDb.subscribe("products", function (v, err) { applyProducts(v, true, err); }, 5000);
-    AppDb.poll("marketPrices", function (v, err) { applyMarket(v, false, err); }, 8000);
-    AppDb.poll("currencyAdjustments", function (v, err) {
-      if (err) { return; }
-      state.adjustments = v || {};
-      if (hasKeys(state.adjustments)) {
-        try { if (AppDb.safeSet) { AppDb.safeSet("altug_adj_cache", JSON.stringify(state.adjustments)); } } catch (e) {}
-      }
-      renderCurrencies(); renderTheme2();
-    }, 5000);
-    AppDb.poll("advertisements", function (v, err) {
-      if (err) { return; }
-      state.ads = v || {};
-      var sig = "";
-      try { sig = JSON.stringify(state.ads); } catch (e) { sig = String(Date.now()); }
-      if (sig !== lastAdsSig) {
-        lastAdsSig = sig;
-        startAdRotation();
-      }
-    }, 20000);
-    AppDb.poll("connectionStatus", function (v, err) {
-      if (err) { return; }
-      state.status = v || {};
-      renderLiveDot(); renderTheme2();
-    }, 20000);
-    AppDb.poll("branding", function (v, err) {
-      if (err) { return; }
-      state.branding = v || {};
-      var logo = byId("tv-logo"), brand = byId("tv-brand-name");
-      if (logo) {
-        if (v && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
-        else { logo.style.display = "none"; logo.removeAttribute("src"); }
-      }
-      if (brand && v && v.name) { setText("tv-brand-name", v.name); }
-      renderTheme2();
-    }, 20000);
+    /* Kota tasarrufu: TV sadece 2 SSE acar (settings, products).
+     * USD/EUR, reklam ve logo degisiklikleri settings SSE damgalariyla ANINDA gelir;
+     * arka plan yoklama araliklari aylik RTDB trafigini %85-90 dusurur. */
+    AppDb.subscribe("settings", function (v, err) { applySettings(v, true, err); }, 10000);
+    AppDb.subscribe("products", function (v, err) { applyProducts(v, true, err); }, 10000);
+    AppDb.poll("marketPrices", function (v, err) { applyMarket(v, false, err); }, 60000);
+    AppDb.poll("currencyAdjustments", applyAdjustments, 60000);
+    AppDb.poll("advertisements", applyAds, 300000);
+    AppDb.poll("branding", applyBranding, 300000);
 
     /* Bos urun/ayar kurtarma zamanlayicisi: mobil baglanti takilirsa 2.5 sn'de bir dene */
     var rescueTimer = setInterval(function () {

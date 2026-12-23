@@ -187,7 +187,7 @@
         if (inc >= cur) { state.market = v; }
         renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
       }
-    }, 8000);
+    }, 30000);
     AppDb.subscribe("settings", function (v, err) {
       if (err) { return; }
       state.settings = v || {};
@@ -204,15 +204,15 @@
         });
       }
     });
-    /* Multi-tab baglanti limiti: admin sadece 1 SSE acar (settings);
-     * TV 2 SSE acar -> toplam 3 SSE (< 6 tarayici limiti). */
-    AppDb.poll("products", function (v, err) { if (err) { return; } state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 5000);
-    AppDb.poll("currencyAdjustments", function (v, err) { if (err) { return; } state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 5000);
-    AppDb.poll("advertisements", function (v, err) { if (err) { return; } state.ads = v || {}; renderAds(); renderOverview(); }, 5000);
-    AppDb.poll("connectionStatus", function (v, err) { if (err) { return; } state.status = v || {}; renderConn(); renderOverview(); }, 5000);
-    AppDb.poll("branding", function (v, err) { if (err) { return; } state.branding = v || {}; syncBrandingUi(); }, 5000);
+    /* Multi-tab ve kota tasarrufu: admin sadece 1 SSE acar (settings);
+     * TV 2 SSE acar -> toplam 3 SSE. Arka plan poll araliklari hafifletildi. */
+    AppDb.poll("products", function (v, err) { if (err) { return; } state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 15000);
+    AppDb.poll("currencyAdjustments", function (v, err) { if (err) { return; } state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 15000);
+    AppDb.poll("advertisements", function (v, err) { if (err) { return; } state.ads = v || {}; renderAds(); renderOverview(); }, 30000);
+    AppDb.poll("connectionStatus", function (v, err) { if (err) { return; } state.status = v || {}; renderConn(); renderOverview(); }, 30000);
+    AppDb.poll("branding", function (v, err) { if (err) { return; } state.branding = v || {}; syncBrandingUi(); }, 30000);
     try { updatePermBanner(); renderAccountInfo(); } catch (e) {}
-    AppDb.poll("operationLogs", function (v, err) { if (err) { return; } state.logs = v || {}; renderLogs(); }, 5000);
+    AppDb.poll("operationLogs", function (v, err) { if (err) { return; } state.logs = v || {}; renderLogs(); }, 30000);
   }
 
   /* ---------- KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------
@@ -229,8 +229,8 @@
       if (fallbackAdminMgr && fallbackAdminMgr.isCloudFresh()) { return; }
       /* Bayat/eski fiyatlari Firebase'e geri yankilama */
       if (!payload || !payload.updatedAt || (Date.now() - Number(payload.updatedAt) > 60000)) { return; }
-      /* En fazla 5 sn'de bir yaz (kullanici ekranina hizli yansisin) */
-      if (Date.now() - lastFbSyncAt < 5000) { return; }
+      /* Kota tasarrufu: en fazla 15 sn'de bir Firebase'e yaz (veri merkezi degisince hemen yazar) */
+      if (Date.now() - lastFbSyncAt < 15000) { return; }
       lastFbSyncAt = Date.now();
 
       var fbPayload = {
@@ -918,7 +918,8 @@
       ["update", "currencyAdjustments", { usdBuyAdjustment: buy, usdSellAdjustment: sel }],
       ["update", "settings", {
         showUsd: showUsd,
-        usdShowMode: usdMode
+        usdShowMode: usdMode,
+        currencyUpdatedAt: Date.now()
       }]
     ], function () {
       usdDirty = false;
@@ -966,7 +967,8 @@
       ["update", "currencyAdjustments", { eurBuyAdjustment: buy, eurSellAdjustment: sel }],
       ["update", "settings", {
         showEur: showEur,
-        eurShowMode: eurMode
+        eurShowMode: eurMode,
+        currencyUpdatedAt: Date.now()
       }]
     ], function () {
       eurDirty = false;
@@ -1170,12 +1172,14 @@
         var nv = adRec.active === false;
         dbWrite("update", "advertisements/" + aid, { active: nv }, "Reklam durumu", function () {
           adRec.active = nv; renderAds(); renderOverview();
+          try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
           logOp("reklam.durum", adTitle);
         });
       } else if (act === "del") {
         if (window.confirm("Reklam silinsin mi?")) {
           dbWrite("remove", "advertisements/" + aid, null, "Reklam silme", function () {
             delete state.ads[aid]; renderAds(); renderOverview();
+            try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
             logOp("reklam.sil", adTitle);
           });
         }
@@ -1198,6 +1202,7 @@
       order: nextOrder(state.ads),
       createdAt: Date.now()
     }, "Reklam ekleme", function () {
+      try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
       logOp("reklam.ekle", title);
       toast("Reklam eklendi");
       byId("ad-title").value = ""; byId("ad-desc").value = "";
@@ -1217,6 +1222,7 @@
       name: byId("brand-name-input").value,
       logoUrl: byId("brand-logo-input").value
     }, "Marka ayarlari", function () {
+      try { AppDb.update("settings", { brandingUpdatedAt: Date.now() }); } catch (e) {}
       logOp("marka.ayar", byId("brand-name-input").value);
       toast("Marka ayarları kaydedildi");
     });

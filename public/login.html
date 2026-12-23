@@ -8,22 +8,75 @@
 <link rel="stylesheet" href="css/admin.css">
 </head>
 <body class="login-page">
-<div class="login-card">
-  <div class="login-brand">ALTUĞ KUYUMCULUK</div>
-  <div class="login-sub">Y&#246;netim Paneli</div>
-  <form id="login-form" autocomplete="on">
-    <label>E-posta</label>
-    <input type="text" id="login-email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false">
-    <label>&#350;ifre</label>
-    <input type="password" id="login-pass" name="password" autocomplete="current-password">
-    <label class="login-remember" for="login-remember">
-      <input type="checkbox" id="login-remember" checked>
-      <span>Beni hat&#305;rla (oturumu a&#231;&#305;k tut)</span>
-    </label>
-    <div id="login-error" class="login-error"></div>
-    <button type="submit" id="login-btn">G&#304;R&#304;&#350; YAP</button>
-  </form>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-emblem" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3h12l4 6-10 12L2 9l4-6z"></path>
+        <path d="M2 9h20"></path>
+        <path d="M12 21L8.5 9 12 3l3.5 6L12 21z"></path>
+      </svg>
+    </div>
+    <div class="login-brand">ALTU&#286; KUYUMCULUK</div>
+    <div class="login-divider"></div>
+    <div class="login-sub">Y&#214;NET&#304;M PANEL&#304;</div>
+
+    <div id="login-auto-note" class="login-auto-note" style="display:none"></div>
+
+    <form id="login-form" autocomplete="on">
+      <div class="login-field">
+        <label for="login-email">E-posta</label>
+        <div class="login-input-wrap">
+          <span class="login-input-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+              <path d="M3 7l9 6 9-6"></path>
+            </svg>
+          </span>
+          <input type="email" id="login-email" name="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="ornek@eposta.com">
+        </div>
+      </div>
+
+      <div class="login-field">
+        <label for="login-pass">&#350;ifre</label>
+        <div class="login-input-wrap">
+          <span class="login-input-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="10" width="14" height="11" rx="2"></rect>
+              <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+            </svg>
+          </span>
+          <input type="password" id="login-pass" name="password" autocomplete="current-password" placeholder="&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;">
+          <button type="button" id="login-pass-toggle" class="login-eye-btn" aria-label="&#350;ifreyi g&#246;ster/gizle" title="&#350;ifreyi g&#246;ster/gizle">
+            <svg id="login-eye-open" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="login-eye-closed" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a21.7 21.7 0 0 1 5.06-5.94"></path>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a21.6 21.6 0 0 1-3.16 4.19"></path>
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <label class="login-remember" for="login-remember">
+        <input type="checkbox" id="login-remember" checked>
+        <span>Beni hat&#305;rla (oturumu a&#231;&#305;k tut)</span>
+      </label>
+
+      <div id="login-error" class="login-error"></div>
+
+      <button type="submit" id="login-btn" class="login-submit-btn">G&#304;R&#304;&#350; YAP</button>
+    </form>
+
+    <div class="login-footer">
+      <a href="tv.html" class="login-back-link">&larr; Canl&#305; Fiyat Ekran&#305;na D&#246;n</a>
+    </div>
+  </div>
 </div>
+
 <!-- Firebase v8.10.1 TEK YEREL SDK (monolitik UMD). CDN ile karistirilmaz. -->
 <script src="js/lib/firebase.js"></script>
 <script src="js/config.js"></script>
@@ -42,9 +95,42 @@
     var form = document.getElementById("login-form");
     var emailInput = document.getElementById("login-email");
     var passInput = document.getElementById("login-pass");
+    var passToggle = document.getElementById("login-pass-toggle");
+    var eyeOpen = document.getElementById("login-eye-open");
+    var eyeClosed = document.getElementById("login-eye-closed");
     var remBox = document.getElementById("login-remember");
+    var autoNote = document.getElementById("login-auto-note");
     var errBox = document.getElementById("login-error");
     var btn = document.getElementById("login-btn");
+    var redirected = false;
+    var forceLogin = String(window.location.search || "").indexOf("force=1") > -1;
+
+    function goAdminAuto() {
+      if (redirected || forceLogin) { return; }
+      redirected = true;
+      if (autoNote) {
+        autoNote.innerHTML = "Oturumunuz a\u00e7\u0131k, y\u00f6netim paneline y\u00f6nlendiriliyorsunuz...";
+        autoNote.style.display = "block";
+      }
+      if (btn) { btn.disabled = true; }
+      window.location.replace("admin.html");
+    }
+
+    /* Kayitli oturum varsa sifre/e-posta sormadan dogrudan admin.html'e gec */
+    if (!forceLogin) {
+      try {
+        AppDb.init();
+        var curUser = null;
+        try { curUser = AppDb.currentUser(); } catch (e0) {}
+        if (curUser) {
+          goAdminAuto();
+          return;
+        }
+        AppDb.onAuthChange(function (authData) {
+          if (authData) { goAdminAuto(); }
+        });
+      } catch (e1) {}
+    }
 
     /* Kayitli "Beni hatirla" tercihi ve e-postayi yukle (sifre ASLA localStorage'a yazilmaz) */
     try {
@@ -58,6 +144,17 @@
       }
     } catch (e) {}
 
+    /* Sifre goster / gizle dugmesi */
+    if (passToggle && passInput) {
+      passToggle.onclick = function () {
+        var show = passInput.type === "password";
+        try { passInput.type = show ? "text" : "password"; } catch (e) {}
+        if (eyeOpen) { eyeOpen.style.display = show ? "none" : "block"; }
+        if (eyeClosed) { eyeClosed.style.display = show ? "block" : "none"; }
+        try { passInput.focus(); } catch (e2) {}
+      };
+    }
+
     function showError(message) {
       var text = String(message || "");
       if (typeof errBox.textContent !== "undefined") { errBox.textContent = text; }
@@ -67,14 +164,14 @@
       }
     }
     form.onsubmit = function (ev) {
-      ev.preventDefault();
+      if (ev && ev.preventDefault) { ev.preventDefault(); }
       showError("");
       var email = emailInput ? emailInput.value : "";
       var pass = passInput ? passInput.value : "";
       var remember = !!(remBox && remBox.checked);
       if (!email || !pass) {
-        showError("E-posta ve şifre gerekli.");
-        return;
+        showError("E-posta ve \u015fifre gerekli.");
+        return false;
       }
       btn.disabled = true;
       btn.innerHTML = "BA&#286;LANIYOR...";
@@ -89,17 +186,17 @@
               try { window.localStorage.removeItem("altug_admin_email"); } catch (e2) {}
             }
           } catch (e) {}
-          window.location.href = "admin.html";
+          window.location.replace("admin.html");
         }, function (err) {
           btn.disabled = false;
           btn.innerHTML = "G&#304;R&#304;&#350; YAP";
-          showError("Giriş başarısız: " +
-            (err && err.message ? err.message : "Kullanıcı adı/şifre hatalı"));
+          showError("Giri\u015f ba\u015far\u0131s\u0131z: " +
+            (err && err.message ? err.message : "Kullan\u0131c\u0131 ad\u0131/\u015fifre hatal\u0131"));
         }, remember);
       } catch (e) {
         btn.disabled = false;
         btn.innerHTML = "G&#304;R&#304;&#350; YAP";
-        showError("Sistem hatası: " + e.message);
+        showError("Sistem hatas\u0131: " + e.message);
       }
       return false;
     };
