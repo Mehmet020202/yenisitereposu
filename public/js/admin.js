@@ -517,7 +517,7 @@
         p.tvVisible = true;
         renderProducts(); renderOverview(); renderHasPreview();
         logOp("urun.yayinla", p.name);
-        toast("Urun kullanici ekraninda gosteriliyor");
+        toast("Ürün kullanıcı ekranında gösteriliyor");
       });
     } else if (act === "tvtoggle") {
       var nv = p.tvVisible === false ? true : false;
@@ -669,7 +669,7 @@
         sellInput.value = ""; imgInput.value = "";
       }
       logOp("urun.ekle", name);
-      toast("Urun eklendi - TV ekraninda gorunuyor");
+      toast("Ürün eklendi - ekranda görünüyor");
       renderProducts(); renderOverview(); renderHasPreview();
     }, function () {
       delete state.products[tempId];
@@ -742,23 +742,25 @@
         offEl.value = savedOff === 0 ? "0" : String(Math.abs(savedOff)).replace(".", ",");
       }
     }
-    var gm = byId("gold-mode");
-    if (gm) { gm.value = state.settings.goldDisplayMode || "both"; }
-    var ch = byId("cur-section-hide");
-    if (ch) { ch.checked = state.settings.currencySectionHidden === true; }
-    var tn = byId("tv-note-input");
-    if (tn && document.activeElement !== tn) { tn.value = state.settings.tvNote || ""; }
-    var th = byId("tv-theme-select");
-    if (th) { th.value = state.settings.theme || "dark"; }
-    var tss = byId("theme-switch-show");
-    if (tss) { tss.checked = state.settings.showThemeSwitcher !== false; }
-    var we = byId("wa-enable");
-    if (we) { we.checked = state.settings.whatsappEnabled !== false; }
-    var wn = byId("wa-number");
-    if (wn && document.activeElement !== wn) { wn.value = state.settings.whatsappNumber || "905432405202"; }
-    var wm = byId("wa-message");
-    if (wm && document.activeElement !== wm) { wm.value = state.settings.whatsappMessage || "Merhaba, güncel altın fiyatları hakkında bilgi almak istiyorum."; }
     if (!tvViewDirty) {
+      var gm = byId("gold-mode");
+      if (gm) { gm.value = state.settings.goldDisplayMode || "both"; }
+      var grs = byId("gold-round-step");
+      if (grs) { grs.value = String(PriceFormatter.resolveGoldRoundStep(state.settings)); }
+      var ch = byId("cur-section-hide");
+      if (ch) { ch.checked = state.settings.currencySectionHidden === true; }
+      var tn = byId("tv-note-input");
+      if (tn && document.activeElement !== tn) { tn.value = state.settings.tvNote || ""; }
+      var th = byId("tv-theme-select");
+      if (th) { th.value = state.settings.theme || "dark"; }
+      var tss = byId("theme-switch-show");
+      if (tss) { tss.checked = state.settings.showThemeSwitcher !== false; }
+      var we = byId("wa-enable");
+      if (we) { we.checked = state.settings.whatsappEnabled !== false; }
+      var wn = byId("wa-number");
+      if (wn && document.activeElement !== wn) { wn.value = state.settings.whatsappNumber || "905432405202"; }
+      var wm = byId("wa-message");
+      if (wm && document.activeElement !== wm) { wm.value = state.settings.whatsappMessage || "Merhaba, güncel altın fiyatları hakkında bilgi almak istiyorum."; }
       var sp = byId("store-phone-input");
       if (sp && document.activeElement !== sp) { sp.value = state.settings.storePhone || DEFAULT_STORE_PHONE; }
       var sa = byId("store-address-input");
@@ -786,11 +788,12 @@
     var offTxt = offVal === 0 ? "0,00 TL"
       : ((offVal > 0 ? "+" : "") + PriceFormatter.formatTL(offVal));
     var dirtyNote = hasOffsetDirty ? " <span style='color:#d68910'>(kaydedilmedi)</span>" : "";
+    var roundStep = PriceFormatter.resolveGoldRoundStep(state.settings);
     var html = "Ham HAS (" + (ref === "has_sell" ? "Satış" : "Alış") + "): <b>" + PriceFormatter.formatTL(rawBase) + "</b><br>" +
       "Uygulanan Fark: <b>" + escapeHtml(offTxt) + "</b>" + dirtyNote + "<br>" +
       "Hesaplanan Baz Fiyat: <b>" + PriceFormatter.formatTL(base) + "</b><br>" +
-      "Örnek (Tam Altın 6,36 / 6,50): Alış <b>" + PriceFormatter.formatTL(base * 6.36) +
-      "</b> &middot; Satış <b>" + PriceFormatter.formatTL(base * 6.50) + "</b>";
+      "Örnek (Tam Altın 6,36 / 6,50): Alış <b>" + PriceFormatter.formatGoldTL(base * 6.36, "buy", roundStep) +
+      "</b> &middot; Satış <b>" + PriceFormatter.formatGoldTL(base * 6.50, "sell", roundStep) + "</b>";
     el.innerHTML = html;
   }
 
@@ -1105,8 +1108,12 @@
   }
 
   function saveTvView() {
+    var grsEl = byId("gold-round-step");
+    var parsedStep = grsEl ? parseInt(grsEl.value, 10) : 5;
+    var validStep = (parsedStep === 0 || parsedStep === 5 || parsedStep === 10) ? parsedStep : 5;
     var payload = {
       goldDisplayMode: byId("gold-mode").value,
+      goldRoundStep: validStep,
       currencySectionHidden: byId("cur-section-hide").checked,
       tvNote: byId("tv-note-input").value,
       theme: byId("tv-theme-select") ? byId("tv-theme-select").value : "dark",
@@ -1269,19 +1276,7 @@
       "Yazma yetkisi: <b style='color:#1e9e5a'>Aktif</b>";
   }
 
-  /* ---------- ADMIN UID / KURULUM ---------- */
-  function saveAdminUid() {
-    var v = byId("admin-uid-input").value;
-    if (!v || v.length < 10) { toast("Gecersiz UID"); return; }
-    if (state.rootAdminUid && !window.confirm("Root admin degisiyor. Emin misiniz?")) { return; }
-    dbWrite("set", "admins/rootAdminUid", v, "Root admin", function () {
-      state.rootAdminUid = v;
-      logOp("admin.uid", v);
-      toast("Root admin kaydedildi");
-      try { updatePermBanner(); } catch (e) {}
-    });
-  }
-
+  /* ---------- KURULUM ---------- */
   function runSeed() {
     /* products alt dendesi yoksa baslangic degerlerini yazar.
        Not: admins/rootAdminUid ilk kez Firebase Console'dan yazilmali
@@ -1766,11 +1761,18 @@
           if (firstInp) { try { firstInp.focus(); } catch (e) {} }
         };
       }
-      var tvDirtyIds = ["store-phone-input", "store-address-input", "store-map-input"];
+      var tvDirtyIds = [
+        "gold-mode", "gold-round-step", "cur-section-hide", "tv-note-input",
+        "tv-theme-select", "theme-switch-show", "wa-enable", "wa-number", "wa-message",
+        "store-phone-input", "store-address-input", "store-map-input"
+      ];
       var tdIdx, tdEl;
       for (tdIdx = 0; tdIdx < tvDirtyIds.length; tdIdx++) {
         tdEl = byId(tvDirtyIds[tdIdx]);
-        if (tdEl) { tdEl.oninput = function () { tvViewDirty = true; }; }
+        if (tdEl) {
+          tdEl.oninput = function () { tvViewDirty = true; };
+          tdEl.onchange = function () { tvViewDirty = true; };
+        }
       }
       try { bindThemeSection(); } catch (e) {}
       try { bindDataCenterSection(); } catch (e) {}

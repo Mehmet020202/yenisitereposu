@@ -247,4 +247,20 @@ t("calcOns ons alani yoksa ham HAS / ham USD hesaplar (duzeltilmis USD kullanmaz
   assert.ok(Math.abs(r.sell - (6020 * 31.1034768 / 50)) < 1e-6);
 });
 
+t("Altin 5 TL yuvarlama: alis asagi, satis yukari; tam katlar degismez; step 0 kusuratli", () => {
+  assert.strictEqual(PriceFormatter.resolveGoldRoundStep(undefined), 5);
+  assert.strictEqual(PriceFormatter.resolveGoldRoundStep({}), 5);
+  assert.strictEqual(PriceFormatter.resolveGoldRoundStep({ goldRoundStep: 0 }), 0);
+  assert.strictEqual(PriceFormatter.resolveGoldRoundStep({ goldRoundStep: 10 }), 10);
+  assert.strictEqual(PriceFormatter.formatGoldTL(5617.48, "buy", 5), "5.615 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5617.48, "sell", 5), "5.620 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5620, "buy", 5), "5.620 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5620, "sell", 5), "5.620 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(39267.83, "buy", 5), "39.265 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(39267.83, "sell", 5), "39.270 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5617.48, "sell", 10), "5.620 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5617.48, "buy", 10), "5.610 TL");
+  assert.strictEqual(PriceFormatter.formatGoldTL(5617.48, "sell", 0), "5.617,48 TL");
+});
+
 console.log("\nTOPLAM: " + passed + " test gecti.");

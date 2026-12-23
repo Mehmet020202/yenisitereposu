@@ -110,9 +110,42 @@ var PriceFormatter = (function () {
     };
   }
 
+  /* Altın fiyat yuvarlama (gösterim katmanı):
+   *  - step = 5 (varsayılan) veya 10: Alış AŞAĞI (floor), Satış YUKARI (ceil)
+   *  - step = 0: yuvarlama kapalı (küsüratlı ham gösterim)
+   *  Örn. 5617,48 (step=5) -> alış 5.615 TL, satış 5.620 TL */
+  function resolveGoldRoundStep(settings) {
+    if (settings && typeof settings.goldRoundStep !== "undefined" && settings.goldRoundStep !== null) {
+      var v = parseInt(settings.goldRoundStep, 10);
+      if (v === 0 || v === 5 || v === 10) { return v; }
+    }
+    return 5;
+  }
+
+  function roundGoldPrice(value, side, step) {
+    var n = parseFloat(value);
+    if (!isFinite(n)) { return null; }
+    var s = parseFloat(step);
+    if (!isFinite(s) || s <= 0) { return n; }
+    var clean = Math.round(n * 100) / 100;
+    if (side === "sell") { return Math.ceil(clean / s) * s; }
+    if (side === "buy") { return Math.floor(clean / s) * s; }
+    return Math.round(clean / s) * s;
+  }
+
+  function formatGoldTL(value, side, step) {
+    var r = roundGoldPrice(value, side, step);
+    if (r === null) { return "-"; }
+    var s = parseFloat(step);
+    return (isFinite(s) && s > 0) ? formatTL(r, 0) : formatTL(r, 2);
+  }
+
   return {
     formatNumber: formatNumber,
     formatTL: formatTL,
+    formatGoldTL: formatGoldTL,
+    roundGoldPrice: roundGoldPrice,
+    resolveGoldRoundStep: resolveGoldRoundStep,
     formatCurrencyTL: formatCurrencyTL,
     formatUSD: formatUSD,
     formatDateTime: formatDateTime,

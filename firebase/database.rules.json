@@ -9,6 +9,7 @@
       "usdShowMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "eurShowMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
       "goldDisplayMode": { ".validate": "newData.isString() && newData.val().matches(/^(buy|sell|both)$/)" },
+      "goldRoundStep": { ".validate": "newData.isNumber() && (newData.val() == 0 || newData.val() == 5 || newData.val() == 10)" },
       "activeUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
       "prevUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
       "priceDataCenter": { ".validate": "newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/)" },

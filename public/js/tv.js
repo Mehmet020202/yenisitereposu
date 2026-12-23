@@ -213,13 +213,14 @@
       : refDir === "down"
       ? '<span class="tv-cell-dir"><span class="tv-dir-down">\u2198</span></span>'
       : '<span class="tv-cell-dir"></span>';
+    var roundStep = PriceFormatter.resolveGoldRoundStep(state.settings);
     var i, calc, name, buyTxt, sellTxt;
     for (i = 0; i < list.length; i++) {
       p = list[i];
       calc = PriceEngine.calcProduct(p, state.market, state.settings);
       name = p.name || p._id;
-      buyTxt = calc && calc.buy !== null ? PriceFormatter.formatTL(calc.buy) : "-";
-      sellTxt = calc && calc.sell !== null ? PriceFormatter.formatTL(calc.sell) : "-";
+      buyTxt = calc && calc.buy !== null ? PriceFormatter.formatGoldTL(calc.buy, "buy", roundStep) : "-";
+      sellTxt = calc && calc.sell !== null ? PriceFormatter.formatGoldTL(calc.sell, "sell", roundStep) : "-";
       html += '<div class="tv-row">' +
         '<span class="tv-cell-icon">' + iconFor(name) + '</span>' +
         '<span class="tv-cell-name">' + escapeHtml(name) + '</span>' +

@@ -410,6 +410,7 @@ var Theme2 = (function () {
       : "";
 
     var html = "", i, p, calc, name, buyTxt, sellTxt, star, visible;
+    var roundStep = PriceFormatter.resolveGoldRoundStep(s);
     var shown = 0;
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -420,8 +421,8 @@ var Theme2 = (function () {
       if (!visible) { continue; }
       shown++;
       calc = PriceEngine.calcProduct(p, state.market, state.settings);
-      buyTxt = calc && calc.buy !== null ? PriceFormatter.formatTL(calc.buy) : "-";
-      sellTxt = calc && calc.sell !== null ? PriceFormatter.formatTL(calc.sell) : "-";
+      buyTxt = calc && calc.buy !== null ? PriceFormatter.formatGoldTL(calc.buy, "buy", roundStep) : "-";
+      sellTxt = calc && calc.sell !== null ? PriceFormatter.formatGoldTL(calc.sell, "sell", roundStep) : "-";
       star = favs[p._id]
         ? '<button type="button" class="t2-fav-btn t2-fav-on" data-favpid="' + escapeHtml(p._id) + '" title="Favorilerden \u00e7\u0131kar">\u2605</button>'
         : '<button type="button" class="t2-fav-btn" data-favpid="' + escapeHtml(p._id) + '" title="Favorilere ekle">\u2606</button>';
@@ -625,14 +626,18 @@ var Theme2 = (function () {
       box.innerHTML = '<div class="t2-conv-hint">Canl\u0131 fiyat bekleniyor\u2026</div>';
       return;
     }
+    var roundStep = PriceFormatter.resolveGoldRoundStep(state && state.settings);
     var calc = PriceEngine.calcProduct(p, state.market, state.settings);
-    var buy = calc && calc.buy !== null ? calc.buy * amt : null;
-    var sell = calc && calc.sell !== null ? calc.sell * amt : null;
+    var unitBuy = calc && calc.buy !== null ? PriceFormatter.roundGoldPrice(calc.buy, "buy", roundStep) : null;
+    var unitSell = calc && calc.sell !== null ? PriceFormatter.roundGoldPrice(calc.sell, "sell", roundStep) : null;
+    var buy = unitBuy !== null ? unitBuy * amt : null;
+    var sell = unitSell !== null ? unitSell * amt : null;
+    var convDec = (roundStep > 0 && amt % 1 === 0) ? 0 : 2;
     var name = p.name || p._id;
     var amtTxt = (amt % 1 === 0) ? String(amt) : String(amt).replace(".", ",");
     box.innerHTML =
-      '<div class="t2-conv-line"><span class="t2-conv-k">' + escapeHtml(amtTxt + " x " + name) + ' \u00b7 Al\u0131\u015f</span><span class="t2-conv-v-buy">' + escapeHtml(buy !== null ? PriceFormatter.formatTL(buy) : "-") + '</span></div>' +
-      '<div class="t2-conv-line"><span class="t2-conv-k">' + escapeHtml(amtTxt + " x " + name) + ' \u00b7 Sat\u0131\u015f</span><span class="t2-conv-v-sell">' + escapeHtml(sell !== null ? PriceFormatter.formatTL(sell) : "-") + '</span></div>';
+      '<div class="t2-conv-line"><span class="t2-conv-k">' + escapeHtml(amtTxt + " x " + name) + ' \u00b7 Al\u0131\u015f</span><span class="t2-conv-v-buy">' + escapeHtml(buy !== null ? PriceFormatter.formatTL(buy, convDec) : "-") + '</span></div>' +
+      '<div class="t2-conv-line"><span class="t2-conv-k">' + escapeHtml(amtTxt + " x " + name) + ' \u00b7 Sat\u0131\u015f</span><span class="t2-conv-v-sell">' + escapeHtml(sell !== null ? PriceFormatter.formatTL(sell, convDec) : "-") + '</span></div>';
   }
 
   function renderLive(state) {
