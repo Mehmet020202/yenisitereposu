@@ -215,4 +215,36 @@ t("Yon dogrulama: Dir alanlari up/down beyazi; sayi/hurafe reddedilir", () => {
   assert.strictEqual(HaremMap.validateFieldPair("hasBuyDir", 12, undefined, 0.3).ok, false);
 });
 
+t("HAS fiyat farki (+12 TL): 6000 -> 6012 ve tum carpanlara yansir", () => {
+  const m = { hasBuy: 6000, hasSell: 6020 };
+  const s = { goldReference: "has_buy", hasPriceOffset: 12 };
+  assert.strictEqual(PriceEngine.getBasePrice(m, s), 6012);
+  const r = PriceEngine.calcProduct({ buyMultiplier: 1.6, sellMultiplier: 1.65 }, m, s);
+  assert.ok(Math.abs(r.buy - 6012 * 1.6) < 1e-6);
+  assert.ok(Math.abs(r.sell - 6012 * 1.65) < 1e-6);
+});
+
+t("HAS fiyat farki (-10 TL): 6000 -> 5990 ve negatif fark uygulanir", () => {
+  const m = { hasBuy: 6000, hasSell: 6020 };
+  const s = { goldReference: "has_buy", hasPriceOffset: -10 };
+  assert.strictEqual(PriceEngine.getBasePrice(m, s), 5990);
+  const r = PriceEngine.calcProduct({ buyMultiplier: 6.36, sellMultiplier: 6.50 }, m, s);
+  assert.ok(Math.abs(r.buy - 5990 * 6.36) < 1e-6);
+  assert.ok(Math.abs(r.sell - 5990 * 6.50) < 1e-6);
+});
+
+t("calcOns gercek piyasa onsBuy/onsSell alanlarini kullanir ve USD/HAS farkindan etkilenmez", () => {
+  const m = { hasBuy: 6000, hasSell: 6020, usdBuy: 50, usdSell: 50.2, onsBuy: 3604.25, onsSell: 3604.78 };
+  const r = PriceEngine.calcOns(m, { usdBuyAdjustment: 5, usdSellAdjustment: 5 });
+  assert.strictEqual(r.buy, 3604.25);
+  assert.strictEqual(r.sell, 3604.78);
+});
+
+t("calcOns ons alani yoksa ham HAS / ham USD hesaplar (duzeltilmis USD kullanmaz)", () => {
+  const m = { hasBuy: 6000, hasSell: 6020, usdBuy: 50, usdSell: 50 };
+  const r = PriceEngine.calcOns(m, { usdBuyAdjustment: 10, usdSellAdjustment: 10 });
+  assert.ok(Math.abs(r.buy - (6000 * 31.1034768 / 50)) < 1e-6);
+  assert.ok(Math.abs(r.sell - (6020 * 31.1034768 / 50)) < 1e-6);
+});
+
 console.log("\nTOPLAM: " + passed + " test gecti.");

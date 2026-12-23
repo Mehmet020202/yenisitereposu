@@ -66,6 +66,9 @@ function parseAltinAppPayload(payload) {
     } else if (code === "1194") {
       if (Number.isFinite(buy) && buy > 0) out.eurBuy = buy;
       if (Number.isFinite(sell) && sell > 0) out.eurSell = sell;
+    } else if (code === "12") {
+      if (Number.isFinite(buy) && buy > 0) out.onsBuy = buy;
+      if (Number.isFinite(sell) && sell > 0) out.onsSell = sell;
     }
   }
   return out;
@@ -89,6 +92,12 @@ function parseCanlidovizHasHtml(html) {
   const sell = extractSpan(html, "1186", "amount");
   if (Number.isFinite(buy) && buy > 0) out.hasBuy = buy;
   if (Number.isFinite(sell) && sell > 0) out.hasSell = sell;
+  const onsBuy = extractSpan(html, "12", "bA");
+  const onsSell = extractSpan(html, "12", "amount");
+  if (Number.isFinite(onsBuy) && onsBuy > 0) out.onsBuy = onsBuy;
+  if (Number.isFinite(onsSell) && onsSell > 0) out.onsSell = onsSell;
+  if (!out.onsBuy && out.onsSell) out.onsBuy = out.onsSell;
+  if (!out.onsSell && out.onsBuy) out.onsSell = out.onsBuy;
   return out;
 }
 
@@ -137,6 +146,14 @@ function parseAnlikAltinPayload(response) {
     if (Number.isFinite(b) && b > 0) out.eurBuy = b;
     if (Number.isFinite(s) && s > 0) out.eurSell = s;
   }
+  if (data.ONS && typeof data.ONS === "object") {
+    const b = parsePriceNumber(data.ONS.alis);
+    const s = parsePriceNumber(data.ONS.satis);
+    if (Number.isFinite(b) && b > 0) out.onsBuy = b;
+    if (Number.isFinite(s) && s > 0) out.onsSell = s;
+    if (!out.onsBuy && out.onsSell) out.onsBuy = out.onsSell;
+    if (!out.onsSell && out.onsBuy) out.onsSell = out.onsBuy;
+  }
   return out;
 }
 
@@ -164,9 +181,10 @@ function fetchHttpsText(url, timeoutMs) {
 }
 
 async function fetchCanlidovizAll() {
-  const [hasRes, curRes] = await Promise.allSettled([
+  const [hasRes, curRes, onsRes] = await Promise.allSettled([
     fetchHttpsText("https://canlidoviz.com/altin-fiyatlari/kapali-carsi/has-altin", 10000),
-    fetchHttpsText("https://canlidoviz.com/doviz-kurlari/kapali-carsi", 10000)
+    fetchHttpsText("https://canlidoviz.com/doviz-kurlari/kapali-carsi", 10000),
+    fetchHttpsText("https://canlidoviz.com/altin-fiyatlari", 10000)
   ]);
   const out = {};
   if (hasRes.status === "fulfilled") {
@@ -174,6 +192,11 @@ async function fetchCanlidovizAll() {
   }
   if (curRes.status === "fulfilled") {
     Object.assign(out, parseCanlidovizCurrenciesHtml(curRes.value));
+  }
+  if (onsRes.status === "fulfilled") {
+    const onsParsed = parseCanlidovizHasHtml(onsRes.value);
+    if (onsParsed.onsBuy) out.onsBuy = onsParsed.onsBuy;
+    if (onsParsed.onsSell) out.onsSell = onsParsed.onsSell;
   }
   if (Object.keys(out).length === 0) {
     const err = (hasRes.status === "rejected" && hasRes.reason) ||

@@ -22,6 +22,11 @@ var PriceEngine = (function () {
     var base = ref === "has_sell" ? market.hasSell : market.hasBuy;
     var n = parseFloat(base);
     if (!isFinite(n) || n <= 0) { return null; }
+    var offset = settings && typeof settings.hasPriceOffset !== "undefined"
+      ? parseFloat(settings.hasPriceOffset) : 0;
+    if (isFinite(offset) && offset !== 0) {
+      n = Math.max(0.01, n + offset);
+    }
     return n;
   }
 
@@ -79,16 +84,22 @@ var PriceEngine = (function () {
       adjustments.eurBuyAdjustment, adjustments.eurSellAdjustment);
   }
 
-  /* ONS ($) = ons TRY / USD-TRY = (gram x 31.1034768) / usd.
-   * Harem akisinda dogrudan ons alani YOK; gram ve usd'den HESAPLANIR.
-   * Gösterilen USD kartiyla tutarli olmasi icin düzeltilmis (calcUsd) kuru kullanilir. */
-  function calcOns(market, adjustments) {
-    adjustments = adjustments || {};
+  /* ONS ($): Önce gerçek piyasa onsBuy/onsSell alanları kullanılır (USD veya
+   * HAS fiyat farkından etkilenmez). Sağlayıcı ons vermediyse ham piyasa
+   * verilerinden hesaplanır: (ham HAS x 31.1034768) / ham USD. */
+  function calcOns(market) {
+    if (!market) { return { buy: null, sell: null }; }
+    var ob = parseFloat(market.onsBuy), os = parseFloat(market.onsSell);
+    if ((isFinite(ob) && ob > 0) || (isFinite(os) && os > 0)) {
+      var realBuy = (isFinite(ob) && ob > 0) ? ob : os;
+      var realSell = (isFinite(os) && os > 0) ? os : ob;
+      return { buy: realBuy, sell: realSell };
+    }
     var gb = parseFloat(market.hasBuy), gs = parseFloat(market.hasSell);
-    var usd = calcUsd(market, adjustments);
+    var ub = parseFloat(market.usdBuy), us = parseFloat(market.usdSell);
     var out = { buy: null, sell: null };
-    if (isFinite(gb) && gb > 0 && isFinite(usd.buy) && usd.buy > 0) { out.buy = gb * ONS_GRAM / usd.buy; }
-    if (isFinite(gs) && gs > 0 && isFinite(usd.sell) && usd.sell > 0) { out.sell = gs * ONS_GRAM / usd.sell; }
+    if (isFinite(gb) && gb > 0 && isFinite(ub) && ub > 0) { out.buy = gb * ONS_GRAM / ub; }
+    if (isFinite(gs) && gs > 0 && isFinite(us) && us > 0) { out.sell = gs * ONS_GRAM / us; }
     return out;
   }
 

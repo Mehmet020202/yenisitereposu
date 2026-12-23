@@ -59,6 +59,7 @@
     try { renderProducts(); } catch (e) {}
     try { renderCurrencies(); } catch (e) {}
     try { renderWhatsApp(); } catch (e) {}
+    try { renderContact(); } catch (e) {}
     try { renderUpdated(); } catch (e) {}
     try { renderLiveDot(); } catch (e) {}
     try { renderTheme2(); } catch (e) {}
@@ -129,6 +130,25 @@
       el.setAttribute("href", "https://wa.me/" + num + "?text=" + encodeURIComponent(msg));
     } catch (e) {}
     el.style.display = "inline-block";
+  }
+
+  function renderContact() {
+    var s = state.settings || {};
+    var phone = String(s.storePhone || "").replace(/^\s+|\s+$/g, "") || "0543 240 52 02";
+    var address = String(s.storeAddress || "").replace(/^\s+|\s+$/g, "") || "Atat\u00fcrk Mah. Adeviye Bulvar\u0131 No:50/D, Kahta";
+    var mapUrl = String(s.storeMapUrl || "").replace(/^\s+|\s+$/g, "");
+    var hideMap = (mapUrl === "-");
+    if (!mapUrl || hideMap) { mapUrl = "https://share.google/ror3VTPKBTFGMSCyn"; }
+    setText("tv-phone", phone);
+    setText("tv-address", address);
+    var mapEl = byId("tv-map-link");
+    if (mapEl) {
+      if (hideMap) { mapEl.style.display = "none"; }
+      else {
+        mapEl.href = mapUrl;
+        mapEl.style.display = "inline-block";
+      }
+    }
   }
 
   function effectiveStale() {
@@ -346,16 +366,13 @@
   function renderLiveDot() {
     var dot = byId("tv-live-dot"), txt = byId("tv-live-text");
     if (!dot || !txt) { return; }
-    var st = state.status && state.status.harem ? state.status.harem : "unknown";
-    var viaHaremFresh = state.market &&
-      (state.market.source === "browser-fallback" || state.market.source === "harem-live") &&
-      !effectiveStale();
-    var live = !effectiveStale() &&
-      ((AppDb.isConnected() && st === "connected") || viaHaremFresh);
-    dot.className = "dot " + (live ? "dot-green" : (st === "connected" || viaHaremFresh ? "dot-amber" : "dot-red"));
+    var stale = effectiveStale();
+    var hasMarket = !!state.market;
+    var live = hasMarket && !stale;
+    dot.className = "dot " + (live ? "dot-green" : (hasMarket ? "dot-amber" : "dot-red"));
     var label = txt.firstChild ? txt.firstChild.nodeValue : "";
     var next = live ? "CANLI"
-      : (st !== "connected" ? "BAĞLANTI YOK" : "BEKLEMEDE");
+      : (hasMarket ? "BEKLEMEDE" : "BA\u011eLANTI YOK");
     if (label !== next) {
       if (txt.firstChild) { txt.firstChild.nodeValue = next; }
       else { txt.appendChild(document.createTextNode(next)); }
@@ -473,7 +490,9 @@
       state.settings = v || {};
       try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
       if (fallbackMgr && fallbackMgr.setDataCenter) {
-        fallbackMgr.setDataCenter(state.settings.priceDataCenter || "harem", {
+        var rawDc = state.settings.priceDataCenter;
+        var nextDc = (!rawDc || rawDc === "harem") ? "altin_app" : rawDc;
+        fallbackMgr.setDataCenter(nextDc, {
           pollIntervalSec: state.settings.canlidovizIntervalSec || 60
         });
       }
@@ -570,6 +589,7 @@
     var cfg = window.APP_CONFIG || {};
     fallbackMgr = FallbackManager.create({
       role: "tv",
+      dataCenter: "altin_app",
       allowFallback: cfg.allowBrowserFallback !== false,
       staleLimitMs: cfg.staleLimitMs || 180000,
       checkIntervalMs: cfg.fallbackCheckIntervalMs || 10000,

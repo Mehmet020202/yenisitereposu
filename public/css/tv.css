@@ -506,6 +506,21 @@ html, body {
 .tv-admin-bottom:hover { background: rgba(40,43,35,0.96); border-color: #E7C878; }
 
 /* WhatsApp butonu (iletisim seridinde; yesil vurgu, gercek wa.me linki) */
+.tv-map-link {
+  display: inline-block;
+  margin-top: 8px;
+  margin-right: 8px;
+  padding: 6px 14px;
+  font-size: 14px;
+  letter-spacing: .3px;
+  color: #E7C878;
+  background-color: rgba(212, 175, 98, 0.14);
+  border: 1px solid rgba(212, 175, 98, 0.45);
+  -webkit-border-radius: 20px;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.tv-map-link:hover { background-color: rgba(212, 175, 98, 0.25); }
 .tv-whatsapp {
   display: inline-block;
   margin-top: 8px;
@@ -921,6 +936,9 @@ body.theme-classic .tv-admin-link { color: #6b6b66; border-color: #c9c9c4; }
 body.theme-classic .tv-admin-link:hover { color: #7a6a2e; border-color: #b9a86a; }
 
 /* ================= WIDGET RENKLERI (tema bazli) ================= */
+body.theme-light .tv-map-link { color: #7c621b; background-color: rgba(124, 98, 27, 0.10); border-color: rgba(124, 98, 27, 0.35); }
+body.theme-navy .tv-map-link { color: #E7C878; background-color: rgba(212, 175, 98, 0.14); border-color: rgba(212, 175, 98, 0.45); }
+body.theme-classic .tv-map-link { color: #55554f; background-color: #f0efe9; border-color: #c9c9c4; }
 body.theme-light .tv-whatsapp { color: #1a6b34; background-color: rgba(37, 211, 102, 0.12); border-color: rgba(26, 107, 52, 0.40); }
 body.theme-navy .tv-whatsapp { color: #7fe0a3; background-color: rgba(37, 211, 102, 0.14); border-color: rgba(37, 211, 102, 0.50); }
 body.theme-classic .tv-whatsapp { color: #1a6b34; background-color: #eaf6ef; border-color: #9cc7ab; }

@@ -163,9 +163,12 @@ t("2. Yedek 2 (Canlı Döviz HTTP/HTML) ayrıştırma ve polling akışı", () =
   const curHtml = '<div><span cid="1114" dt="bA">42,1250</span><span cid="1114" dt="amount">42,3500</span>' +
     '<span cid="50" dt="bA">45,6000</span><span cid="50" dt="amount">45,9000</span></div>';
 
+  const onsHtml = '<div><span cid="12" dt="bA">3.604,25</span><span cid="12" dt="amount">3.604,78</span></div>';
+
   const { MockXHR, requests } = createMockXhr({
     "https://canlidoviz.com/altin-fiyatlari/kapali-carsi/has-altin": hasHtml,
-    "https://canlidoviz.com/doviz-kurlari/kapali-carsi": curHtml
+    "https://canlidoviz.com/doviz-kurlari/kapali-carsi": curHtml,
+    "https://canlidoviz.com/altin-fiyatlari": onsHtml
   });
   global.XMLHttpRequest = MockXHR;
 
@@ -178,7 +181,7 @@ t("2. Yedek 2 (Canlı Döviz HTTP/HTML) ayrıştırma ve polling akışı", () =
   });
 
   mgr.maybeStartFallback(Date.now());
-  assert.strictEqual(requests.length, 2);
+  assert.strictEqual(requests.length, 3);
   assert.ok(lastMarket);
   assert.strictEqual(lastMarket.hasBuy, 6315.4);
   assert.strictEqual(lastMarket.hasSell, 6340.8);
@@ -186,6 +189,8 @@ t("2. Yedek 2 (Canlı Döviz HTTP/HTML) ayrıştırma ve polling akışı", () =
   assert.strictEqual(lastMarket.usdSell, 42.35);
   assert.strictEqual(lastMarket.eurBuy, 45.6);
   assert.strictEqual(lastMarket.eurSell, 45.9);
+  assert.strictEqual(lastMarket.onsBuy, 3604.25);
+  assert.strictEqual(lastMarket.onsSell, 3604.78);
   assert.strictEqual(lastMarket.provider, "canlidoviz");
   assert.strictEqual(mgr.isSocketActive(), true);
 
@@ -275,18 +280,38 @@ t("4. Veri merkezi geçişi: Cloud Harem taze olsa bile Yedek 1 seçilince hemen
 });
 
 t("5. Cloud backup-providers.js ayrıştırıcı eşliği", () => {
-  const a = BackupProviders.parseAltinAppPayload("1186|6310|6330,1114|42.1|42.3,1194|45.5|45.8");
+  const a = BackupProviders.parseAltinAppPayload("1186|6310|6330,1114|42.1|42.3,1194|45.5|45.8,12|3604.25|3604.78");
   assert.strictEqual(a.hasBuy, 6310);
   assert.strictEqual(a.usdSell, 42.3);
   assert.strictEqual(a.eurBuy, 45.5);
+  assert.strictEqual(a.onsBuy, 3604.25);
+  assert.strictEqual(a.onsSell, 3604.78);
 
-  const b = BackupProviders.parseCanlidovizHasHtml('<span dt="bA" cid="1186">6.320,50</span><span dt="amount" cid="1186">6.345,00</span>');
+  const b = BackupProviders.parseCanlidovizHasHtml('<span dt="bA" cid="1186">6.320,50</span><span dt="amount" cid="1186">6.345,00</span><span dt="bA" cid="12">3.604,25</span><span dt="amount" cid="12">3.604,78</span>');
   assert.strictEqual(b.hasBuy, 6320.5);
   assert.strictEqual(b.hasSell, 6345);
+  assert.strictEqual(b.onsBuy, 3604.25);
+  assert.strictEqual(b.onsSell, 3604.78);
 
-  const c = BackupProviders.parseAnlikAltinPayload({ HAS: { alis: "6300", satis: "6320" }, USDTRY: { alis: "42,00", satis: "42,20" } });
+  const c = BackupProviders.parseAnlikAltinPayload({ HAS: { alis: "6300", satis: "6320" }, USDTRY: { alis: "42,00", satis: "42,20" }, ONS: { alis: "3604.95", satis: "3605.10" } });
   assert.strictEqual(c.hasBuy, 6300);
   assert.strictEqual(c.usdBuy, 42);
+  assert.strictEqual(c.onsBuy, 3604.95);
+  assert.strictEqual(c.onsSell, 3605.10);
+});
+
+t("6. FallbackManager ONS ayrıştırıcıları (Altın.app, Canlı Döviz, Anlık Altın)", () => {
+  const a = FallbackManager.parseAltinAppPayload("1186|6000|6020,12|3604.10|3604.90");
+  assert.strictEqual(a.onsBuy, 3604.1);
+  assert.strictEqual(a.onsSell, 3604.9);
+
+  const b = FallbackManager.parseCanlidovizHasHtml('<span cid="12" dt="amount">3.605,79</span>');
+  assert.strictEqual(b.onsBuy, 3605.79);
+  assert.strictEqual(b.onsSell, 3605.79);
+
+  const c = FallbackManager.parseAnlikAltinPayload({ ONS: { alis: "3604.95", satis: "3604.95" } });
+  assert.strictEqual(c.onsBuy, 3604.95);
+  assert.strictEqual(c.onsSell, 3604.95);
 });
 
 if (failed > 0) {

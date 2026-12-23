@@ -38,36 +38,36 @@ var FallbackManager = (function () {
     altin_app: {
       id: "altin_app",
       code: "1",
-      badge: "Yedek 1",
+      badge: "Ana",
       name: "Altın.app",
-      shortLabel: "Yedek 1: Altın.app",
-      label: "Yedek 1 - Altın.app (WebSocket)",
+      shortLabel: "1 - Altın.app (Ana)",
+      label: "1 - Altın.app (Ana - WebSocket)",
       subtitle: "Canlı WebSocket akışı (s.altin.app) • Has Altın + USD/EUR",
       type: "websocket"
     },
     canlidoviz: {
       id: "canlidoviz",
       code: "2",
-      badge: "Yedek 2",
+      badge: "Yedek 1",
       name: "Canlı Döviz - Kapalı Çarşı",
-      shortLabel: "Yedek 2: Canlı Döviz",
-      label: "Yedek 2 - Canlı Döviz / Kapalı Çarşı (HTTP)",
+      shortLabel: "2 - Canlı Döviz (Yedek 1)",
+      label: "2 - Canlı Döviz / Kapalı Çarşı (Yedek 1 - HTTP)",
       subtitle: "HTML/HTTP veri çekme (canlidoviz.com) • Periyodik güncelleme",
       type: "http"
     },
     anlik_altin: {
       id: "anlik_altin",
       code: "3",
-      badge: "Yedek 3",
+      badge: "Yedek 2",
       name: "Anlık Altın Fiyatları - Kapalıçarşı",
-      shortLabel: "Yedek 3: Kapalıçarşı",
-      label: "Yedek 3 - Anlık Altın / Kapalıçarşı (WebSocket)",
+      shortLabel: "3 - Kapalıçarşı (Yedek 2)",
+      label: "3 - Anlık Altın / Kapalıçarşı (Yedek 2 - WebSocket)",
       subtitle: "Canlı WebSocket akışı (socket.anlikaltinfiyatlari.com) • Has Altın + USD/EUR",
       type: "websocket"
     }
   };
 
-  var DATA_CENTER_ORDER = ["harem", "altin_app", "canlidoviz", "anlik_altin"];
+  var DATA_CENTER_ORDER = ["altin_app", "canlidoviz", "anlik_altin"];
 
   function normalizeDataCenter(val) {
     var s = String(val || "").replace(/^\s+|\s+$/g, "");
@@ -165,6 +165,11 @@ var FallbackManager = (function () {
         sell = parsePriceNumber(parts[2]);
         if (isFiniteNum(buy) && buy > 0) { out.eurBuy = buy; }
         if (isFiniteNum(sell) && sell > 0) { out.eurSell = sell; }
+      } else if (code === "12") {
+        buy = parsePriceNumber(parts[1]);
+        sell = parsePriceNumber(parts[2]);
+        if (isFiniteNum(buy) && buy > 0) { out.onsBuy = buy; }
+        if (isFiniteNum(sell) && sell > 0) { out.onsSell = sell; }
       }
     }
     return out;
@@ -206,6 +211,12 @@ var FallbackManager = (function () {
     var sell = extractCanlidovizSpan(html, doc, "1186", "amount");
     if (isFiniteNum(buy) && buy > 0) { out.hasBuy = buy; }
     if (isFiniteNum(sell) && sell > 0) { out.hasSell = sell; }
+    var onsBuy = extractCanlidovizSpan(html, doc, "12", "bA");
+    var onsSell = extractCanlidovizSpan(html, doc, "12", "amount");
+    if (isFiniteNum(onsBuy) && onsBuy > 0) { out.onsBuy = onsBuy; }
+    if (isFiniteNum(onsSell) && onsSell > 0) { out.onsSell = onsSell; }
+    if (!out.onsBuy && out.onsSell) { out.onsBuy = out.onsSell; }
+    if (!out.onsSell && out.onsBuy) { out.onsSell = out.onsBuy; }
     return out;
   }
 
@@ -262,6 +273,14 @@ var FallbackManager = (function () {
       if (isFiniteNum(b) && b > 0) { out.eurBuy = b; }
       if (isFiniteNum(s) && s > 0) { out.eurSell = s; }
     }
+    if (data.ONS && typeof data.ONS === "object") {
+      b = parsePriceNumber(data.ONS.alis);
+      s = parsePriceNumber(data.ONS.satis);
+      if (isFiniteNum(b) && b > 0) { out.onsBuy = b; }
+      if (isFiniteNum(s) && s > 0) { out.onsSell = s; }
+      if (!out.onsBuy && out.onsSell) { out.onsBuy = out.onsSell; }
+      if (!out.onsSell && out.onsBuy) { out.onsSell = out.onsBuy; }
+    }
     return out;
   }
 
@@ -303,7 +322,7 @@ var FallbackManager = (function () {
     /* Seçili veri merkezi durumu */
     var selectedDataCenter = normalizeDataCenter(options.dataCenter || "harem");
     var activeProvider = selectedDataCenter;
-    var FAILOVER_ORDER = ["harem", "altin_app", "anlik_altin", "canlidoviz"];
+    var FAILOVER_ORDER = ["altin_app", "anlik_altin", "canlidoviz"];
     var consecutiveErrors = 0;
     var canlidovizIntervalSec = Math.max(5, Math.min(3600, parseInt(options.canlidovizIntervalSec, 10) || 60));
 
@@ -427,7 +446,8 @@ var FallbackManager = (function () {
       var PAIRS = [
         { buy: "hasBuy", sell: "hasSell", buyDir: "hasBuyDir", sellDir: "hasSellDir" },
         { buy: "usdBuy", sell: "usdSell", buyDir: "usdBuyDir", sellDir: "usdSellDir" },
-        { buy: "eurBuy", sell: "eurSell", buyDir: "eurBuyDir", sellDir: "eurSellDir" }
+        { buy: "eurBuy", sell: "eurSell", buyDir: "eurBuyDir", sellDir: "eurSellDir" },
+        { buy: "onsBuy", sell: "onsSell", buyDir: "onsBuyDir", sellDir: "onsSellDir" }
       ];
 
       var out = {};
@@ -486,7 +506,7 @@ var FallbackManager = (function () {
         }
       }
 
-      if (!out.hasBuy && !out.hasSell && !out.usdBuy && !out.usdSell && !out.eurBuy && !out.eurSell) { return; }
+      if (!out.hasBuy && !out.hasSell && !out.usdBuy && !out.usdSell && !out.eurBuy && !out.eurSell && !out.onsBuy && !out.onsSell) { return; }
 
       /* Zaman Damgası Kontrolü (Eski veri yeni veriyi ezemez) */
       var srcTs = isFiniteNum(sourceTime) ? sourceTime : 0;
@@ -686,6 +706,21 @@ var FallbackManager = (function () {
             }
           });
         }
+        var onsFresh = currentMarket && isFiniteNum(currentMarket.updatedAt) &&
+          (nowTs - currentMarket.updatedAt < staleLimitMs) &&
+          isFiniteNum(currentMarket.onsBuy) && currentMarket.onsBuy > 0;
+        if (!onsFresh && typeof XMLHttpRequest !== "undefined") {
+          httpGetText("https://canlidoviz.com/altin-fiyatlari", function (err, html) {
+            if (isDestroyed || activeProvider !== "altin_app" || err || !html) { return; }
+            var onsFields = parseCanlidovizHasHtml(html);
+            var patch = {};
+            if (onsFields.onsBuy) { patch.onsBuy = onsFields.onsBuy; }
+            if (onsFields.onsSell) { patch.onsSell = onsFields.onsSell; }
+            if (patch.onsBuy || patch.onsSell) {
+              commitNormalizedPrices(patch, null, 0, "altin_app");
+            }
+          });
+        }
         onStatus({ source: activeSource, socket: socketState, provider: "altin_app", error: lastError });
       });
 
@@ -748,13 +783,13 @@ var FallbackManager = (function () {
       onStatus({ source: activeSource, socket: socketState, provider: "canlidoviz" });
 
       var combined = {};
-      var pending = 2;
+      var pending = 3;
       var hasError = false;
 
       function onPartDone() {
         pending--;
         if (pending > 0 || isDestroyed || activeProvider !== "canlidoviz") { return; }
-        if (combined.hasBuy || combined.hasSell || combined.usdBuy || combined.usdSell || combined.eurBuy || combined.eurSell) {
+        if (combined.hasBuy || combined.hasSell || combined.usdBuy || combined.usdSell || combined.eurBuy || combined.eurSell || combined.onsBuy || combined.onsSell) {
           socketState = "connected";
           lastError = "";
           consecutiveErrors = 0;
@@ -773,6 +808,8 @@ var FallbackManager = (function () {
           var hasFields = parseCanlidovizHasHtml(html);
           if (hasFields.hasBuy) { combined.hasBuy = hasFields.hasBuy; }
           if (hasFields.hasSell) { combined.hasSell = hasFields.hasSell; }
+          if (hasFields.onsBuy && !combined.onsBuy) { combined.onsBuy = hasFields.onsBuy; }
+          if (hasFields.onsSell && !combined.onsSell) { combined.onsSell = hasFields.onsSell; }
         }
         onPartDone();
       });
@@ -784,6 +821,15 @@ var FallbackManager = (function () {
           if (curFields.usdSell) { combined.usdSell = curFields.usdSell; }
           if (curFields.eurBuy) { combined.eurBuy = curFields.eurBuy; }
           if (curFields.eurSell) { combined.eurSell = curFields.eurSell; }
+        }
+        onPartDone();
+      });
+
+      httpGetText("https://canlidoviz.com/altin-fiyatlari", function (err, html) {
+        if (!err && html) {
+          var onsFields = parseCanlidovizHasHtml(html);
+          if (onsFields.onsBuy) { combined.onsBuy = onsFields.onsBuy; }
+          if (onsFields.onsSell) { combined.onsSell = onsFields.onsSell; }
         }
         onPartDone();
       });

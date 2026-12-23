@@ -23,17 +23,15 @@
     <button class="menu-item" data-section="sec-market">2. Canl&#305; Piyasa</button>
     <button class="menu-item" data-section="sec-products">3. &#220;r&#252;n Y&#246;netimi</button>
     <button class="menu-item" data-section="sec-has">4. HAS Referans&#305;</button>
-    <button class="menu-item" data-section="sec-usd">5. USD Ayarlar&#305;</button>
-    <button class="menu-item" data-section="sec-eur">6. EUR Ayarlar&#305;</button>
-    <button class="menu-item" data-section="sec-tvview">7. TV G&#246;r&#252;n&#252;m</button>
-    <button class="menu-item" data-section="sec-ads">8. Reklam Y&#246;netimi</button>
-    <button class="menu-item" data-section="sec-branding">9. Logo ve Tasar&#305;m</button>
+    <button class="menu-item" data-section="sec-currency">5. D&#246;viz Ayarlar&#305; (USD &amp; EUR)</button>
+    <button class="menu-item" data-section="sec-tvview">6. G&#246;r&#252;n&#252;m, &#304;leti&#351;im ve IBAN</button>
+    <button class="menu-item" data-section="sec-ads">7. Reklam Y&#246;netimi</button>
+    <button class="menu-item" data-section="sec-branding">8. Logo ve Marka</button>
+    <button class="menu-item" data-section="sec-datacenter">9. Veri Merkezi (1 - 2 - 3)</button>
     <button class="menu-item" data-section="sec-conn">10. Ba&#287;lant&#305; Durumu</button>
-    <button class="menu-item" data-section="sec-users">11. Kullan&#305;c&#305; ve G&#252;venlik</button>
+    <button class="menu-item" data-section="sec-themes">11. Kullan&#305;c&#305; Ekran&#305; Tasar&#305;m&#305;</button>
     <button class="menu-item" data-section="sec-logs">12. &#304;&#351;lem Ge&#231;mi&#351;i</button>
-    <button class="menu-item" data-section="sec-preview">13. TV &#214;nizleme</button>
-    <button class="menu-item" data-section="sec-themes">14. Kullanıcı Ekranı Tasarımı</button>
-    <button class="menu-item" data-section="sec-datacenter">15. Veri Merkezi (Yedek 1-2-3)</button>
+    <button class="menu-item" data-section="sec-users">13. Hesap ve G&#252;venlik</button>
     <div id="sec-setup-box" style="display:none">
       <button class="menu-item menu-setup" id="btn-run-seed">&#9888; Kurulum / &#214;ny&#252;kleme</button>
     </div>
@@ -55,6 +53,7 @@
         <tr><td>HAS ALTIN</td><td id="mk-has-buy">-</td><td id="mk-has-sell">-</td><td id="mk-has-calc">-</td></tr>
         <tr><td>USD</td><td id="mk-usd-buy">-</td><td id="mk-usd-sell">-</td><td id="mk-usd-calc">-</td></tr>
         <tr><td>EUR</td><td id="mk-eur-buy">-</td><td id="mk-eur-sell">-</td><td id="mk-eur-calc">-</td></tr>
+        <tr><td>ONS ($)</td><td id="mk-ons-buy">-</td><td id="mk-ons-sell">-</td><td id="mk-ons-calc">-</td></tr>
       </table>
       </div>
       <p class="muted">Son g&#252;ncelleme: <span id="mk-updated">-</span> &middot; Kaynak: <span id="mk-source">-</span></p>
@@ -74,89 +73,132 @@
 
     <div class="section" id="sec-has" style="display:none">
       <h2>ORTAK HAS REFERANSI</h2>
-      <p class="muted">Se&#231;im; t&#252;m &#252;rünlerin ALI&#350; ve SATI&#350; hesaplar&#305;n&#305;n temelini belirler. &#304;ki fiyat da AYNI referanstan hesaplan&#305;r.</p>
-      <label class="radio-line"><input type="radio" name="goldref" value="has_buy" id="gr-buy"> Harem HAS ALI&#350;</label>
-      <label class="radio-line"><input type="radio" name="goldref" value="has_sell" id="gr-sell"> Harem HAS SATI&#350;</label>
+      <p class="muted">Se&#231;im; t&#252;m &#252;r&#252;nlerin ALI&#350; ve SATI&#350; hesaplar&#305;n&#305;n temelini belirler. &#304;ki fiyat da AYNI referanstan hesaplan&#305;r.</p>
+      <label class="radio-line"><input type="radio" name="goldref" value="has_buy" id="gr-buy"> HAS ALI&#350;</label>
+      <label class="radio-line"><input type="radio" name="goldref" value="has_sell" id="gr-sell"> HAS SATI&#350;</label>
+      <div class="panel offset-panel">
+        <label style="margin-top:0"><b>Has Alt&#305;n Fiyat Fark&#305; (+/- TL):</b></label>
+        <div class="offset-row">
+          <button type="button" class="btn offset-sign-btn offset-plus-on" id="has-offset-plus">+ Art&#305;</button>
+          <button type="button" class="btn btn-ghost offset-sign-btn" id="has-offset-minus">&minus; Eksi</button>
+          <input type="text" id="has-offset-amount" inputmode="decimal" placeholder="0" style="width:120px">
+          <span class="offset-unit">TL</span>
+        </div>
+        <div class="offset-actions">
+          <button type="button" class="btn" id="btn-save-has-offset">UYGULA VE KAYDET</button>
+          <button type="button" class="btn btn-ghost" id="btn-reset-has-offset">SIFIRLA</button>
+          <span id="has-offset-status" class="muted"></span>
+        </div>
+      </div>
       <div id="has-preview" class="preview-box"></div>
     </div>
 
-    <div class="section" id="sec-usd" style="display:none">
-      <h2>USD Ayarlar&#305; (Sabit TL D&#252;zeltmesi)</h2>
-      <label>USD Al&#305;&#351; D&#252;zeltmesi (TL, örn: 0,20 veya -0,50)</label>
-      <input type="text" id="usd-buy-adj" inputmode="decimal" placeholder="0,00">
-      <label>USD Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="usd-sell-adj" inputmode="decimal" placeholder="0,00">
-      <label class="check-line"><input type="checkbox" id="usd-show" checked> USD TV'de g&#246;sterilsin</label>
-      <select id="usd-mode">
-        <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
-        <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
-        <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
-      </select>
-      <div class="dc-actions">
-        <button class="btn" id="btn-save-usd" type="button">KAYDET</button>
-        <button class="btn btn-ghost" id="btn-reset-usd" type="button">SIFIRLA (0)</button>
-        <span id="usd-save-status" class="muted"></span>
-      </div>
-      <div id="usd-preview" class="preview-box"></div>
-    </div>
+    <div class="section" id="sec-currency" style="display:none">
+      <h2>D&#246;viz Ayarlar&#305; (USD &amp; EUR Sabit TL D&#252;zeltmesi)</h2>
+      <div class="cur-grid">
+        <div class="panel">
+          <h3>USD Ayarlar&#305;</h3>
+          <label>USD Al&#305;&#351; D&#252;zeltmesi (TL, örn: 0,20 veya -0,50)</label>
+          <input type="text" id="usd-buy-adj" inputmode="decimal" placeholder="0,00">
+          <label>USD Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
+          <input type="text" id="usd-sell-adj" inputmode="decimal" placeholder="0,00">
+          <label class="check-line"><input type="checkbox" id="usd-show" checked> USD ekranda g&#246;sterilsin</label>
+          <select id="usd-mode">
+            <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
+            <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
+            <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
+          </select>
+          <div class="dc-actions">
+            <button class="btn" id="btn-save-usd" type="button">KAYDET</button>
+            <button class="btn btn-ghost" id="btn-reset-usd" type="button">SIFIRLA (0)</button>
+            <span id="usd-save-status" class="muted"></span>
+          </div>
+          <div id="usd-preview" class="preview-box"></div>
+        </div>
 
-    <div class="section" id="sec-eur" style="display:none">
-      <h2>EUR Ayarlar&#305; (Sabit TL D&#252;zeltmesi)</h2>
-      <label>EUR Al&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="eur-buy-adj" inputmode="decimal" placeholder="0,00">
-      <label>EUR Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
-      <input type="text" id="eur-sell-adj" inputmode="decimal" placeholder="0,00">
-      <label class="check-line"><input type="checkbox" id="eur-show" checked> EUR TV'de g&#246;sterilsin</label>
-      <select id="eur-mode">
-        <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
-        <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
-        <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
-      </select>
-      <div class="dc-actions">
-        <button class="btn" id="btn-save-eur" type="button">KAYDET</button>
-        <button class="btn btn-ghost" id="btn-reset-eur" type="button">SIFIRLA (0)</button>
-        <span id="eur-save-status" class="muted"></span>
+        <div class="panel">
+          <h3>EUR Ayarlar&#305;</h3>
+          <label>EUR Al&#305;&#351; D&#252;zeltmesi (TL, örn: 0,20 veya -0,50)</label>
+          <input type="text" id="eur-buy-adj" inputmode="decimal" placeholder="0,00">
+          <label>EUR Sat&#305;&#351; D&#252;zeltmesi (TL)</label>
+          <input type="text" id="eur-sell-adj" inputmode="decimal" placeholder="0,00">
+          <label class="check-line"><input type="checkbox" id="eur-show" checked> EUR ekranda g&#246;sterilsin</label>
+          <select id="eur-mode">
+            <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
+            <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
+            <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
+          </select>
+          <div class="dc-actions">
+            <button class="btn" id="btn-save-eur" type="button">KAYDET</button>
+            <button class="btn btn-ghost" id="btn-reset-eur" type="button">SIFIRLA (0)</button>
+            <span id="eur-save-status" class="muted"></span>
+          </div>
+          <div id="eur-preview" class="preview-box"></div>
+        </div>
       </div>
-      <div id="eur-preview" class="preview-box"></div>
     </div>
 
     <div class="section" id="sec-tvview" style="display:none">
-      <h2>TV G&#246;r&#252;n&#252;m Ayarlar&#305;</h2>
-      <label>Alt&#305;n fiyat g&#246;sterim modu</label>
-      <select id="gold-mode">
-        <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
-        <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
-        <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
-      </select>
-      <label>Ekran temas&#305;</label>
-      <select id="tv-theme-select">
-        <option value="dark">Premium Koyu (varsay&#305;lan)</option>
-        <option value="light">A&#231;&#305;k (Beyaz)</option>
-        <option value="navy">Lacivert (Alt&#305;n Vurgu)</option>
-        <option value="classic">Klasik / Minimal</option>
-      </select>
-      <label class="check-line"><input type="checkbox" id="cur-section-hide"> D&#246;viz b&#246;l&#252;m&#252;n&#252; tamamen gizle</label>
-      <label>TV alt bilgi notu</label>
-      <input type="text" id="tv-note-input" maxlength="120">
-      <label class="check-line"><input type="checkbox" id="theme-switch-show"> TV ekran&#305;nda tema de&#287;i&#351;tirme butonu g&#246;ster</label>
-      <label class="check-line"><input type="checkbox" id="wa-enable"> WhatsApp butonunu g&#246;ster</label>
-      <label>WhatsApp numaras&#305; (&#252;lke kodlu, &#246;rn. 905432405202)</label>
-      <input type="text" id="wa-number" maxlength="20" placeholder="905432405202">
-      <label>WhatsApp haz&#305;r mesaj&#305;</label>
-      <input type="text" id="wa-message" maxlength="200">
-      <label style="margin-top:14px">IBAN Bilgileri (her sat&#305;r bir hesap: Banka | Hesap Sahibi | IBAN)</label>
-      <textarea id="iban-input" rows="6" style="width:100%;box-sizing:border-box;font-family:monospace" placeholder="Ziraat Bankas&#305; | Mehmet Altu&#287; | TR70 0001 0003 9970 8936 7450 03"></textarea>
-      <button class="btn" id="btn-save-tvview">KAYDET</button>
+      <h2>G&#246;r&#252;n&#252;m, &#304;leti&#351;im ve IBAN Ayarlar&#305;</h2>
+      <div class="panel">
+        <label style="margin-top:0">Alt&#305;n fiyat g&#246;sterim modu</label>
+        <select id="gold-mode">
+          <option value="both">Al&#305;&#351; ve Sat&#305;&#351;</option>
+          <option value="buy">Yaln&#305;zca Al&#305;&#351;</option>
+          <option value="sell">Yaln&#305;zca Sat&#305;&#351;</option>
+        </select>
+        <label class="check-line"><input type="checkbox" id="cur-section-hide"> D&#246;viz b&#246;l&#252;m&#252;n&#252; tamamen gizle</label>
+        <label>Ekran alt bilgi notu</label>
+        <input type="text" id="tv-note-input" maxlength="120" style="width:100%;box-sizing:border-box">
+        <div class="theme1-only-note">
+          <b>Not:</b> A&#351;a&#287;&#305;daki <i>Ekran temas&#305;</i> ve <i>tema de&#287;i&#351;tirme butonu</i> ayarlar&#305; yaln&#305;zca <b>Tema 1 (Klasik Koyu Alt&#305;n)</b> tasar&#305;m&#305;nda ge&#231;erlidir. Tema 2 (Premium Ye&#351;il) &#252;zerinde etkisi yoktur.
+        </div>
+        <label>Ekran temas&#305; (Yaln&#305;zca Tema 1)</label>
+        <select id="tv-theme-select">
+          <option value="dark">Premium Koyu (varsay&#305;lan)</option>
+          <option value="light">A&#231;&#305;k (Beyaz)</option>
+          <option value="navy">Lacivert (Alt&#305;n Vurgu)</option>
+          <option value="classic">Klasik / Minimal</option>
+        </select>
+        <label class="check-line"><input type="checkbox" id="theme-switch-show"> Ekran&#305;nda tema de&#287;i&#351;tirme butonu g&#246;ster (Yaln&#305;zca Tema 1)</label>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0">Ma&#287;aza &#304;leti&#351;im ve WhatsApp Bilgileri</h3>
+        <label>Telefon</label>
+        <input type="text" id="store-phone-input" maxlength="30" placeholder="0543 240 52 02" style="width:100%;box-sizing:border-box;max-width:320px">
+        <label>Adres</label>
+        <input type="text" id="store-address-input" maxlength="160" placeholder="Atat&#252;rk Mah. Adeviye Bulvar&#305; No:50/D, Kahta" style="width:100%;box-sizing:border-box">
+        <label>Google Konum Linki (Adresimiz — gizlemek i&#231;in tek ba&#351;&#305;na <code>-</code> yaz&#305;n)</label>
+        <input type="text" id="store-map-input" maxlength="300" placeholder="https://share.google/ror3VTPKBTFGMSCyn" style="width:100%;box-sizing:border-box">
+        <label class="check-line"><input type="checkbox" id="wa-enable"> WhatsApp butonunu g&#246;ster</label>
+        <label>WhatsApp numaras&#305; (&#252;lke kodlu, &#246;rn. 905432405202)</label>
+        <input type="text" id="wa-number" maxlength="20" placeholder="905432405202">
+        <label>WhatsApp haz&#305;r mesaj&#305;</label>
+        <input type="text" id="wa-message" maxlength="200" style="width:100%;box-sizing:border-box">
+      </div>
+
+      <div class="panel iban-editor-wrap">
+        <h3 style="margin-top:0">IBAN Bilgileri</h3>
+        <p class="muted" style="margin-top:0">Her hesap i&#231;in banka, hesap sahibi ve IBAN numaras&#305;n&#305; d&#252;zenleyebilir, yeni sat&#305;r ekleyebilir veya silebilirsiniz.</p>
+        <div id="iban-editor-list"></div>
+        <button type="button" class="btn btn-small" id="btn-add-iban" style="margin-left:0">+ YEN&#304; IBAN EKLE</button>
+      </div>
+
+      <button class="btn" id="btn-save-tvview" type="button">T&#220;M G&#214;R&#220;N&#220;M VE &#304;LET&#304;&#350;&#304;M AYARLARINI KAYDET</button>
     </div>
 
     <div class="section" id="sec-ads" style="display:none">
       <h2>Reklam Y&#246;netimi</h2>
+      <div class="theme1-only-note">
+        <b>Not:</b> Reklam alan&#305; &#351;u an yaln&#305;zca <b>Tema 1 (Klasik Koyu Alt&#305;n)</b> tasar&#305;m&#305;nda g&#246;r&#252;nt&#252;lenir. Tema 2'de reklam alan&#305; yoktur.
+      </div>
       <div class="panel">
         <input type="text" id="ad-title" placeholder="Ba&#351;l&#305;k">
         <input type="text" id="ad-desc" placeholder="A&#231;&#305;klama">
-        <input type="text" id="ad-img" placeholder="G&#246;rsel URL (veya dosyadan y&#252;kle)">
+        <input type="text" id="ad-img" placeholder="G&#246;rsel URL (veya dosyadan se&#231;)">
         <input type="file" id="ad-file" accept="image/*" style="display:none">
-        <button class="btn btn-small" id="btn-ad-upload" type="button">DOSYADAN Y&#220;KLE</button>
+        <button class="btn btn-small" id="btn-ad-upload" type="button">DOSYADAN SE&#199;</button>
         <span id="ad-upload-status" class="muted"></span>
         <input type="text" id="ad-dur" placeholder="G&#246;sterim s&#252;resi (sn, örn: 10)">
         <button class="btn" id="btn-add-ad">REKLAM EKLE</button>
@@ -165,50 +207,81 @@
     </div>
 
     <div class="section" id="sec-branding" style="display:none">
-      <h2>Logo ve Tasar&#305;m</h2>
-      <label>Ma&#287;aza ad&#305;</label>
-      <input type="text" id="brand-name-input">
-      <label>Logo URL</label>
-      <input type="text" id="brand-logo-input">
-      <input type="file" id="brand-logo-file" accept="image/*" style="display:none">
-      <button class="btn btn-small" id="btn-logo-upload" type="button">LOGO Y&#220;KLE</button>
-      <span id="logo-upload-status" class="muted"></span>
-      <button class="btn" id="btn-save-branding">KAYDET</button>
+      <h2>Logo ve Marka</h2>
+      <div class="panel">
+        <label style="margin-top:0">Ma&#287;aza ad&#305;</label>
+        <input type="text" id="brand-name-input" style="width:100%;box-sizing:border-box;max-width:420px">
+        <label>Logo URL (veya dosyadan se&#231; — otomatik k&#252;&#231;&#252;lt&#252;l&#252;r)</label>
+        <input type="text" id="brand-logo-input" style="width:100%;box-sizing:border-box">
+        <input type="file" id="brand-logo-file" accept="image/*" style="display:none">
+        <div style="margin-top:10px">
+          <button class="btn btn-small" id="btn-logo-upload" type="button" style="margin-left:0">LOGO SE&#199;</button>
+          <span id="logo-upload-status" class="muted"></span>
+        </div>
+        <div style="margin-top:12px">
+          <button class="btn" id="btn-save-branding">KAYDET</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VERİ MERKEZİ SEÇİMİ (1 - 2 - 3) -->
+    <div class="section" id="sec-datacenter" style="display:none">
+      <h2>Veri Merkezi Se&#231;imi (1 - 2 - 3)</h2>
+      <p class="muted">Bir veri merkezinde veri kesilirse buradan di&#287;erini se&#231;ebilirsiniz. Se&#231;iminiz kaydedildi&#287;inde t&#252;m TV ve kullan&#305;c&#305; ekranlar&#305;na an&#305;nda yans&#305;r.</p>
+
+      <div class="dc-list" id="dc-list">
+        <label class="dc-option" id="dc-opt-altin_app" for="dc-radio-altin_app">
+          <input type="radio" name="priceDataCenter" id="dc-radio-altin_app" value="altin_app">
+          <span class="dc-num dc-num-1">1</span>
+          <span class="dc-info">
+            <span class="dc-title">Alt&#305;n.app <span class="dc-badge dc-badge-ana">Ana</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (s.altin.app) &bull; Has Alt&#305;n + USD/EUR + ONS</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-canlidoviz" for="dc-radio-canlidoviz">
+          <input type="radio" name="priceDataCenter" id="dc-radio-canlidoviz" value="canlidoviz">
+          <span class="dc-num dc-num-2">2</span>
+          <span class="dc-info">
+            <span class="dc-title">Canl&#305; D&#246;viz - Kapal&#305; &#199;ar&#351;&#305; <span class="dc-badge dc-badge-2">Yedek 1</span></span>
+            <span class="dc-sub">HTML/HTTP veri &#231;ekme (canlidoviz.com) &bull; Periyodik g&#252;ncelleme</span>
+          </span>
+        </label>
+
+        <label class="dc-option" id="dc-opt-anlik_altin" for="dc-radio-anlik_altin">
+          <input type="radio" name="priceDataCenter" id="dc-radio-anlik_altin" value="anlik_altin">
+          <span class="dc-num dc-num-3">3</span>
+          <span class="dc-info">
+            <span class="dc-title">Anl&#305;k Alt&#305;n Fiyatlar&#305; - Kapal&#305;&#231;ar&#351;&#305; <span class="dc-badge dc-badge-3">Yedek 2</span></span>
+            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.anlikaltinfiyatlari.com) &bull; Has Alt&#305;n + USD/EUR + ONS</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="panel" id="dc-interval-wrap" style="display:none">
+        <label for="dc-interval-input" style="margin-top:0"><b>G&#252;ncelleme S&#305;kl&#305;&#287;&#305; (Saniye):</b></label>
+        <input type="number" id="dc-interval-input" min="5" max="3600" step="5" value="60" style="width:120px">
+        <span class="muted">saniye &mdash; Yedek 1 (Canl&#305; D&#246;viz) i&#231;in otomatik veri &#231;ekme aral&#305;&#287;&#305; (varsay&#305;lan: 60 sn).</span>
+      </div>
+
+      <div class="dc-actions">
+        <button class="btn" id="btn-save-datacenter" type="button">UYGULA VE KAYDET</button>
+        <button class="btn btn-ghost" id="btn-fetch-datacenter" type="button">&#350;&#304;MD&#304; VER&#304; &#199;EK</button>
+      </div>
+
+      <div id="dc-status-box" class="preview-box">-</div>
     </div>
 
     <div class="section" id="sec-conn" style="display:none">
       <h2>Ba&#287;lant&#305; Durumu</h2>
       <div id="conn-box" class="preview-box">-</div>
-      <p class="muted">Bu alan bulut fiyat toplama hizmeti taraf&#305;ndan her 60 sn'de bir g&#252;ncellenir.</p>
+      <p class="muted">Se&#231;ili veri merkezinin canl&#305; ba&#287;lant&#305; ve son g&#252;ncelleme durumunu g&#246;sterir.</p>
     </div>
 
-    <div class="section" id="sec-users" style="display:none">
-      <h2>Kullan&#305;c&#305; ve G&#252;venlik</h2>
-      <p class="muted">Yazma yetkisi Firebase Authentication ile e-posta/&#351;ifre giri&#351;i yapm&#305;&#351; y&#246;netici hesab&#305;na aittir.</p>
-      <label>Root Admin UID</label>
-      <input type="text" id="admin-uid-input" placeholder="Firebase Console - Authentication - UID">
-      <button class="btn" id="btn-save-admin">KAYDET</button>
-      <div id="admin-uid-current" class="preview-box">-</div>
-    </div>
-
-    <div class="section" id="sec-logs" style="display:none">
-      <h2>&#304;&#351;lem Ge&#231;mi&#351;i</h2>
-      <div class="tbl-scroll"><table class="tbl" id="logs-table"></table></div>
-    </div>
-
-    <div class="section" id="sec-preview" style="display:none">
-      <h2>TV &#214;nizleme</h2>
-      <div class="preview-frame-wrap">
-        <iframe id="tv-preview-frame" src="about:blank" title="TV &#214;nizleme"></iframe>
-      </div>
-    </div>
-
-    <!-- KULLANICI EKRANI TASARIM YONETIMI (TALIMAT bolum 4/5):
-         tasarımlar kartlarla ThemeRegistry'den gelir; önizleme gerçek veriyle
-         çalışır, yayınla butonu settings.activeUserTheme'e yazar (admin-only). -->
+    <!-- KULLANICI EKRANI TASARIM YONETIMI -->
     <div class="section" id="sec-themes" style="display:none">
       <h2>Kullan&#305;c&#305; Ekran&#305; Tasar&#305;m Y&#246;netimi</h2>
-      <p class="muted">Kullan&#305;c&#305; ekran&#305; tasar&#305;m&#305;n&#305; se&#231;in. &#214;nce &#246;nizleyin; <b>UYGULA VE YAYINLA</b> se&#231;ilene kadar yay&#305;nlanan tasar&#305;m de&#287;i&#351;mez. Yay&#305;nlanan tasar&#305;m TV, telefon ve bilgisayarlarda sayfa yenilemeden an&#305;nda ge&#231;erli olur. T&#252;m tasar&#305;mlar ayn&#305; canl&#305; veri kayna&#287;&#305;n&#305; ve ayn&#305; fiyat hesaplama motorunu kullan&#305;r.</p>
+      <p class="muted">Kullan&#305;c&#305; ekran&#305; tasar&#305;m&#305;n&#305; se&#231;in. &#214;nce &#246;nizleyin; <b>UYGULA VE YAYINLA</b> se&#231;ilene kadar yay&#305;nlanan tasar&#305;m de&#287;i&#351;mez. Yay&#305;nlanan tasar&#305;m TV, telefon ve bilgisayarlarda sayfa yenilemeden an&#305;nda ge&#231;erli olur.</p>
       <div id="theme-cards" class="theme-cards"></div>
       <div id="theme-revert-wrap" style="display:none">
         <button class="btn btn-outline" id="btn-theme-revert" type="button">&#8592; ESK&#304; TASARIMA D&#214;N</button>
@@ -232,61 +305,18 @@
       </div>
     </div>
 
-    <!-- VERİ MERKEZİ SEÇİMİ (ANA / YEDEK 1-2-3) -->
-    <div class="section" id="sec-datacenter" style="display:none">
-      <h2>Veri Merkezi Se&#231;imi (Ana / Yedek 1 - 2 - 3)</h2>
-      <p class="muted">Bir veri merkezinde veri kesilirse buradan di&#287;erini se&#231;ebilirsiniz. Se&#231;iminiz kaydedildi&#287;inde t&#252;m TV ve kullan&#305;c&#305; ekranlar&#305;na an&#305;nda yans&#305;r.</p>
+    <div class="section" id="sec-logs" style="display:none">
+      <h2>&#304;&#351;lem Ge&#231;mi&#351;i</h2>
+      <div class="tbl-scroll"><table class="tbl" id="logs-table"></table></div>
+    </div>
 
-      <div class="dc-list" id="dc-list">
-        <label class="dc-option" id="dc-opt-harem" for="dc-radio-harem">
-          <input type="radio" name="priceDataCenter" id="dc-radio-harem" value="harem">
-          <span class="dc-num dc-num-ana">A</span>
-          <span class="dc-info">
-            <span class="dc-title">Harem Alt&#305;n <span class="dc-badge dc-badge-ana">Ana</span></span>
-            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.haremaltin.com) &bull; Bulut servisi + taray&#305;c&#305; yede&#287;i</span>
-          </span>
-        </label>
-
-        <label class="dc-option" id="dc-opt-altin_app" for="dc-radio-altin_app">
-          <input type="radio" name="priceDataCenter" id="dc-radio-altin_app" value="altin_app">
-          <span class="dc-num dc-num-1">1</span>
-          <span class="dc-info">
-            <span class="dc-title">Alt&#305;n.app <span class="dc-badge dc-badge-1">Yedek 1</span></span>
-            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (s.altin.app) &bull; Has Alt&#305;n + USD/EUR</span>
-          </span>
-        </label>
-
-        <label class="dc-option" id="dc-opt-canlidoviz" for="dc-radio-canlidoviz">
-          <input type="radio" name="priceDataCenter" id="dc-radio-canlidoviz" value="canlidoviz">
-          <span class="dc-num dc-num-2">2</span>
-          <span class="dc-info">
-            <span class="dc-title">Canl&#305; D&#246;viz - Kapal&#305; &#199;ar&#351;&#305; <span class="dc-badge dc-badge-2">Yedek 2</span></span>
-            <span class="dc-sub">HTML/HTTP veri &#231;ekme (canlidoviz.com) &bull; Periyodik g&#252;ncelleme</span>
-          </span>
-        </label>
-
-        <label class="dc-option" id="dc-opt-anlik_altin" for="dc-radio-anlik_altin">
-          <input type="radio" name="priceDataCenter" id="dc-radio-anlik_altin" value="anlik_altin">
-          <span class="dc-num dc-num-3">3</span>
-          <span class="dc-info">
-            <span class="dc-title">Anl&#305;k Alt&#305;n Fiyatlar&#305; - Kapal&#305;&#231;ar&#351;&#305; <span class="dc-badge dc-badge-3">Yedek 3</span></span>
-            <span class="dc-sub">Canl&#305; WebSocket ak&#305;&#351;&#305; (socket.anlikaltinfiyatlari.com) &bull; Has Alt&#305;n + USD/EUR</span>
-          </span>
-        </label>
+    <div class="section" id="sec-users" style="display:none">
+      <h2>Hesap ve G&#252;venlik</h2>
+      <p class="muted">De&#287;i&#351;iklik yapma yetkisi Firebase Authentication ile e-posta/&#351;ifre giri&#351;i yapm&#305;&#351; y&#246;netici hesab&#305;na aittir.</p>
+      <div id="account-info-box" class="preview-box">-</div>
+      <div style="margin-top:12px">
+        <button class="btn btn-danger" id="btn-users-logout" type="button">OTURUMU KAPAT</button>
       </div>
-
-      <div class="panel" id="dc-interval-wrap" style="display:none">
-        <label for="dc-interval-input" style="margin-top:0"><b>G&#252;ncelleme S&#305;kl&#305;&#287;&#305; (Saniye):</b></label>
-        <input type="number" id="dc-interval-input" min="5" max="3600" step="5" value="60" style="width:120px">
-        <span class="muted">saniye &mdash; Yedek 2 (Canl&#305; D&#246;viz) i&#231;in otomatik veri &#231;ekme aral&#305;&#287;&#305; (varsay&#305;lan: 60 sn).</span>
-      </div>
-
-      <div class="dc-actions">
-        <button class="btn" id="btn-save-datacenter" type="button">UYGULA VE KAYDET</button>
-        <button class="btn btn-ghost" id="btn-fetch-datacenter" type="button">&#350;&#304;MD&#304; VER&#304; &#199;EK</button>
-      </div>
-
-      <div id="dc-status-box" class="preview-box">-</div>
     </div>
 
   </div>
@@ -311,8 +341,6 @@
 
 <div id="toast"></div>
 
-<!-- Firebase v8.10.1 TEK YEREL SDK (monolitik UMD). CDN ile karistirilmaz:
-     cift SDK yuklemesi RTDB okumalarini bozar. Guncelleme: tools/get-sdk.js -->
 <script src="js/lib/firebase.js"></script>
 <script src="js/lib/socket.io.min.js"></script>
 <script src="js/config.js"></script>

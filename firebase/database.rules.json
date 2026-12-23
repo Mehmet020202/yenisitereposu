@@ -12,7 +12,8 @@
       "activeUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
       "prevUserTheme": { ".validate": "newData.isString() && newData.val().matches(/^theme-[0-9]+$/)" },
       "priceDataCenter": { ".validate": "newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/)" },
-      "canlidovizIntervalSec": { ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 3600" }
+      "canlidovizIntervalSec": { ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 3600" },
+      "hasPriceOffset": { ".validate": "newData.isNumber() && newData.val() >= -50000 && newData.val() <= 50000" }
     },
 
     "marketPrices": {
@@ -24,6 +25,8 @@
       "usdSell": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "eurBuy": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "eurSell": { ".validate": "newData.isNumber() && newData.val() > 0" },
+      "onsBuy": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() > 0)" },
+      "onsSell": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() > 0)" },
       "updatedAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
       "source": { ".validate": "newData.isString() && newData.val().matches(/^(harem|browser-fallback|admin-live-sync)$/)" },
       "provider": { ".validate": "!newData.exists() || (newData.isString() && newData.val().matches(/^(harem|altin_app|canlidoviz|anlik_altin)$/))" },
@@ -34,6 +37,8 @@
       "usdSellDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },
       "eurBuyDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },
       "eurSellDir": { ".validate": "newData.val() == 'up' || newData.val() == 'down'" },
+      "onsBuyDir": { ".validate": "!newData.exists() || newData.val() == 'up' || newData.val() == 'down'" },
+      "onsSellDir": { ".validate": "!newData.exists() || newData.val() == 'up' || newData.val() == 'down'" },
       ".indexOn": ["updatedAt"]
     },
 

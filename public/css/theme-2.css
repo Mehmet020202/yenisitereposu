@@ -348,6 +348,19 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   line-height: 1.5;
 }
 .t2-lbl { font-weight: 700; color: #7c7b64; margin-right: 6px; }
+.t2-map-btn {
+  display: block;
+  background: #55603d;
+  color: #ffffff;
+  text-decoration: none;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 10px;
+  margin: 12px 0 6px;
+}
+.t2-map-btn:hover { background: #465031; }
 .t2-wa-btn {
   display: block;
   background: #25d366;
@@ -358,7 +371,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   font-size: 13px;
   border-radius: 10px;
   padding: 10px;
-  margin: 12px 0 8px;
+  margin: 8px 0 8px;
 }
 #t2-contact-close, #t2-drawer-close {
   display: block;
@@ -796,12 +809,25 @@ html.tv-mode .t2-whatsapp { display: none !important; }
   html:not(.tv-mode) #t2-footer { margin-top: 12px; padding: 14px 24px; }
 }
 
+/* ---------- MOBIL BASLIK SIGDIRMA (ALTUĞ KUYUMCULUK kesilmesin) -------- */
+@media (max-width: 767px) {
+  #t2-header { padding: 10px 8px 4px; }
+  #t2-menu-btn { width: 38px; height: 38px; }
+  #t2-brand-name { font-size: 17px; letter-spacing: 1.5px; }
+  .t2-brand-sub { font-size: 8px; letter-spacing: 2.5px; }
+  #t2-live { font-size: 9px; min-width: 38px; }
+}
+@media (max-width: 400px) {
+  #t2-menu-btn { width: 34px; height: 34px; }
+  #t2-brand-name { font-size: 15px; letter-spacing: 0.8px; }
+}
+
 /* ---------- KISA EKRANLAR: DIKEY SIGDIRMA (yatay kaydirma yok) -------- */
 @media (max-width: 767px) and (max-height: 900px) {
   #theme2-root { padding-bottom: 56px; }
   #t2-band { padding-top: 4px; padding-bottom: 6px; }
-  #t2-header { padding: 6px 0 0; }
-  #t2-brand-name { font-size: 22px; letter-spacing: 3px; }
+  #t2-header { padding: 6px 8px 0; }
+  #t2-brand-name { font-size: 16px; letter-spacing: 1.2px; }
   .t2-brand-sub { display: none; }
   #t2-ticker { padding: 6px 4px 2px; }
   .t2-cur-name { margin-bottom: 2px; }
@@ -821,6 +847,9 @@ html.tv-mode .t2-whatsapp { display: none !important; }
   #t2-bottom-nav button, #t2-bottom-nav a { padding-top: 5px; padding-bottom: 3px; }
   #t2-bottom-nav svg { width: 19px; height: 19px; }
   .t2-whatsapp { bottom: 70px; }
+}
+@media (max-width: 400px) and (max-height: 900px) {
+  #t2-brand-name { font-size: 14.5px; letter-spacing: 0.6px; }
 }
 
 @media (min-width: 768px) and (max-height: 820px) {

@@ -26,12 +26,15 @@ var Theme2 = (function () {
   var FAV_KEY = "altug_fav_products";
   /* Isletme sahibinin sagladigi IBAN'lar (TASARIM varsayilani). Firebase
    * settings.ibanList varsa O ONCELIK ALIR (admin panelinden yonetilebilir). */
+  var DEFAULT_PHONE = "0543 240 52 02";
+  var DEFAULT_ADDRESS = "Atat\u00fcrk Mah. Adeviye Bulvar\u0131 No:50/D, Kahta";
+  var DEFAULT_MAP_URL = "https://share.google/ror3VTPKBTFGMSCyn";
   var DEFAULT_IBANS = [
-    { bank: "Ziraat Bankasi", holder: "Mehmet Altuğ", iban: "TR70 0001 0003 9970 8936 7450 03" },
-    { bank: "Kuveyt Turk", holder: "Mehmet Altuğ", iban: "TR46 0020 5000 0994 3255 4000 01" },
-    { bank: "Albaraka", holder: "Mehmet Altuğ", iban: "TR43 0020 3000 1079 2871 0000 01" },
-    { bank: "Kuveyt Turk", holder: "MEHMET ALTUG ALTUG KUYUMCULUK", iban: "TR33 0020 5000 0994 3684 4000 01" },
-    { bank: "ING Bank", holder: "Mehmet Altuğ", iban: "TR25 0009 9039 8292 8300 1000 01" }
+    { bank: "Ziraat Bankas\u0131", holder: "Mehmet Altu\u011f", iban: "TR70 0001 0003 9970 8936 7450 03" },
+    { bank: "Kuveyt T\u00fcrk", holder: "Mehmet Altu\u011f", iban: "TR46 0020 5000 0994 3255 4000 01" },
+    { bank: "Albaraka", holder: "Mehmet Altu\u011f", iban: "TR43 0020 3000 1079 2871 0000 01" },
+    { bank: "Kuveyt T\u00fcrk", holder: "MEHMET ALTU\u011e ALTU\u011e KUYUMCULUK", iban: "TR33 0020 5000 0994 3684 4000 01" },
+    { bank: "ING Bank", holder: "Mehmet Altu\u011f", iban: "TR25 0009 9039 8292 8300 1000 01" }
   ];
   var bound = false;
   var tab = "all";
@@ -169,13 +172,13 @@ var Theme2 = (function () {
     for (n = 0; n < navs.length; n++) {
       navs[n].onclick = function () {
         var act = this.getAttribute("data-nav"), j;
+        if (act === "map") { return; }
         var btns = document.querySelectorAll("#t2-bottom-nav button, #t2-bottom-nav a");
         for (j = 0; j < btns.length; j++) { btns[j].className = ""; }
         this.className = "t2-nav-active";
         if (act === "gold") { try { window.scrollTo(0, 0); } catch (e) {} }
         else if (act === "contact") { openSheet("t2-contact-sheet"); }
         else if (act === "converter") { openConverter(); }
-        else if (act === "account") { toast("Hesab\u0131m (kullan\u0131c\u0131 giri\u015fi) mevcut altyap\u0131da bulunmuyor \u2014 ayr\u0131 geli\u015ftirme gerektirir."); }
       };
     }
 
@@ -295,6 +298,7 @@ var Theme2 = (function () {
     try { renderProducts(state); } catch (e) {}
     try { renderMeta(state); } catch (e) {}
     try { renderWhatsApp(state); } catch (e) {}
+    try { renderContact(state); } catch (e) {}
     try { renderIban(state); } catch (e) {}
     try { renderConverter(state); } catch (e) {}
     try { renderLive(state); } catch (e) {}
@@ -328,7 +332,7 @@ var Theme2 = (function () {
     /* ONS ($): referans sitesindeki gibi ONKONS dünya fiyati DOLAR cinsinden.
      * ons = (gram x 31.1034768) / USD-TRY. Motor HESAPLAR (uydurma degil). */
     var ons = window.PriceEngine ? PriceEngine.calcOns(m, state.adjustments || {}) : { buy: null, sell: null };
-    fillCur("t2-ons", ons, m.hasBuyDir, m.hasSellDir, "both", "usd");
+    fillCur("t2-ons", ons, m.onsBuyDir || m.hasBuyDir, m.onsSellDir || m.hasSellDir, "both", "usd");
   }
 
   function fillCur(boxId, res, buyDir, sellDir, mode, fmt) {
@@ -524,6 +528,28 @@ var Theme2 = (function () {
     }
   }
 
+  function renderContact(state) {
+    var s = (state && state.settings) || {};
+    var phone = String(s.storePhone || "").replace(/^\s+|\s+$/g, "") || DEFAULT_PHONE;
+    var address = String(s.storeAddress || "").replace(/^\s+|\s+$/g, "") || DEFAULT_ADDRESS;
+    var mapUrl = String(s.storeMapUrl || "").replace(/^\s+|\s+$/g, "");
+    var hideMap = (mapUrl === "-");
+    if (!mapUrl || hideMap) { mapUrl = DEFAULT_MAP_URL; }
+    setTxt("t2-phone", phone);
+    setTxt("t2-address", address);
+    var mapIds = ["t2-map-link", "t2-bottom-map", "t2-drawer-map"];
+    var i, el;
+    for (i = 0; i < mapIds.length; i++) {
+      el = byId(mapIds[i]);
+      if (!el) { continue; }
+      if (hideMap) { el.style.display = "none"; }
+      else {
+        el.href = mapUrl;
+        el.style.display = "";
+      }
+    }
+  }
+
   function ibanData(state) {
     var s = (state && state.settings) || {};
     var list = s.ibanList;
@@ -546,10 +572,10 @@ var Theme2 = (function () {
         '<div class="t2-iban-bank">' + escapeHtml(it.bank || "") + '</div>' +
         (it.holder ? '<div class="t2-iban-holder">Hesap sahibi: ' + escapeHtml(it.holder) + '</div>' : '') +
         '<div class="t2-iban-no">' + escapeHtml(iban) + '</div>' +
-        '<div class="t2-iban-copy">Kopyalamak icin dokunun</div>' +
+        '<div class="t2-iban-copy">Kopyalamak i\u00e7in dokunun</div>' +
         '</div>';
     }
-    if (!any) { html = '<div class="t2-iban-holder">Henuz IBAN bilgisi girilmemis.</div>'; }
+    if (!any) { html = '<div class="t2-iban-holder">Hen\u00fcz IBAN bilgisi girilmemi\u015f.</div>'; }
     box.innerHTML = html;
   }
 
@@ -582,7 +608,7 @@ var Theme2 = (function () {
         opts += '<option value="' + escapeHtml(list[i]._id) + '">'
           + escapeHtml(list[i].name || list[i]._id) + '</option>';
       }
-      unitEl.innerHTML = opts || '<option value="">Urun bulunamadi</option>';
+      unitEl.innerHTML = opts || '<option value="">\u00dcr\u00fcn bulunamad\u0131</option>';
     }
 
     /* Onceki secimi koru; degistiyse convSelId'yi guncelle. */
@@ -612,15 +638,19 @@ var Theme2 = (function () {
   function renderLive(state) {
     var dot = byId("t2-live-dot"), txt = byId("t2-live-text");
     if (!dot || !txt) { return; }
-    var st = state.status && state.status.harem ? state.status.harem : "unknown";
-    var fresh = state.market && PriceFormatter.freshnessInfo(
-      state.market.updatedAt, Date.now(),
-      (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000).fresh;
+    var m = state.market;
+    var staleLimit = (window.APP_CONFIG && window.APP_CONFIG.staleLimitMs) || 180000;
+    var fresh = false;
+    if (m) {
+      fresh = PriceFormatter.freshnessInfo(m.updatedAt, Date.now(), staleLimit).fresh;
+      if (fresh && (m.source === "browser-fallback" || m.source === "harem-live") && m.receivedAt) {
+        fresh = PriceFormatter.freshnessInfo(m.receivedAt, Date.now(), staleLimit).fresh;
+      }
+    }
     var cls = "t2-dot", label;
-    if (fresh && st === "connected") { cls += " t2-dot-green"; label = "CANLI"; }
-    else if (fresh) { cls += " t2-dot-amber"; label = "CANLI"; }
-    else if (st !== "connected") { cls += " t2-dot-red"; label = "BA\u011eLANTI YOK"; }
-    else { cls += " t2-dot-amber"; label = "BEKLEMEDE"; }
+    if (fresh) { cls += " t2-dot-green"; label = "CANLI"; }
+    else if (m) { cls += " t2-dot-amber"; label = "BEKLEMEDE"; }
+    else { cls += " t2-dot-red"; label = "BA\u011eLANTI YOK"; }
     dot.className = cls;
     setTxt("t2-live-text", label);
   }
