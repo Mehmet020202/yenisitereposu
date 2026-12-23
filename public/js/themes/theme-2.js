@@ -329,10 +329,13 @@ var Theme2 = (function () {
     var eur = window.PriceEngine ? PriceEngine.calcEur(m, state.adjustments || {}) : { buy: null, sell: null };
     fillCur("t2-usd", usd, m.usdBuyDir, m.usdSellDir, s.usdShowMode || "both");
     fillCur("t2-eur", eur, m.eurBuyDir, m.eurSellDir, s.eurShowMode || "both");
-    /* ONS ($): referans sitesindeki gibi ONKONS dünya fiyati DOLAR cinsinden.
-     * ons = (gram x 31.1034768) / USD-TRY. Motor HESAPLAR (uydurma degil). */
-    var ons = window.PriceEngine ? PriceEngine.calcOns(m, state.adjustments || {}) : { buy: null, sell: null };
-    fillCur("t2-ons", ons, m.onsBuyDir || m.hasBuyDir, m.onsSellDir || m.hasSellDir, "both", "usd");
+    /* Üçüncü üst kart: veri merkezinden gelen ham HAS ALTIN alış/satış (TL). */
+    var hb = parseFloat(m.hasBuy), hs = parseFloat(m.hasSell);
+    var hasRaw = {
+      buy: (isFinite(hb) && hb > 0) ? hb : null,
+      sell: (isFinite(hs) && hs > 0) ? hs : null
+    };
+    fillCur("t2-ons", hasRaw, m.hasBuyDir, m.hasSellDir, "both");
   }
 
   function fillCur(boxId, res, buyDir, sellDir, mode, fmt) {
