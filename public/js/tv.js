@@ -50,11 +50,24 @@
   /* Tasarim katmani kancalari (TALIMAT bolum 7/9): veri katmani TEK'tir;
    * ThemeManager gorunen koku cevirir, Theme2 ayni state nesnesini
    * kendi DOM'ina cizer. Baglantilara/abonelıklere dokunulmaz. */
+  function hasKeys(obj) {
+    if (!obj || typeof obj !== "object") { return false; }
+    var k;
+    for (k in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) { return true; }
+    }
+    return false;
+  }
   function renderTheme2() {
     try { if (window.Theme2) { Theme2.render(state); } } catch (e) {}
   }
   function renderAll() {
     try { ThemeManager.sync(state.settings); } catch (e) {}
+    var isT2 = !!(window.ThemeManager && ThemeManager.current() === "theme-2");
+    if (isT2) {
+      renderTheme2();
+      return;
+    }
     try { applyTheme(); renderThemeToggle(); } catch (e) {}
     try { renderProducts(); } catch (e) {}
     try { renderCurrencies(); } catch (e) {}
@@ -62,7 +75,6 @@
     try { renderContact(); } catch (e) {}
     try { renderUpdated(); } catch (e) {}
     try { renderLiveDot(); } catch (e) {}
-    try { renderTheme2(); } catch (e) {}
   }
 
   /* Tema: settings.theme = "dark" | "light" | "navy" | "classic".
@@ -468,12 +480,10 @@
    * Cloud Run ana fiyat saglayicisidir. Cloud akisi bayatlarsa FallbackManager
    * kontrollu bicimde tarayici yedegini acar, Cloud geri geldiginde ise derhal kapatir. */
   function subscribeAll() {
-    var pollMs = 3000;
-    var sseMarketGot = false, sseSettingsGot = false, sseProductsGot = false;
+    var sseSettingsGot = false, sseProductsGot = false;
 
-    function applyMarket(v, fromSse) {
-      if (!v) { return; }
-      if (fromSse) { sseMarketGot = true; }
+    function applyMarket(v, fromSse, err) {
+      if (err || !v) { return; }
       if (fallbackMgr) {
         fallbackMgr.onCloudMarket(v);
       } else {
@@ -486,10 +496,14 @@
         renderAll();
       }
     }
-    function applySettings(v, fromSse) {
+    function applySettings(v, fromSse, err) {
+      if (err) { return; }
+      if (!v && hasKeys(state.settings)) { return; }
       if (fromSse) { sseSettingsGot = true; }
       state.settings = v || {};
-      try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
+      if (hasKeys(state.settings)) {
+        try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
+      }
       if (fallbackMgr && fallbackMgr.setDataCenter) {
         var rawDc = state.settings.priceDataCenter;
         var nextDc = (!rawDc || rawDc === "harem") ? "altin_app" : rawDc;
@@ -499,30 +513,38 @@
       }
       renderAll();
     }
-    function applyProducts(v, fromSse) {
+    function applyProducts(v, fromSse, err) {
+      if (err) { return; }
+      if (!v && hasKeys(state.products)) { return; }
       if (fromSse) { sseProductsGot = true; }
       state.products = v || {};
-      try { if (AppDb.safeSet) { AppDb.safeSet("altug_products_cache", JSON.stringify(state.products)); } } catch (e) {}
+      if (hasKeys(state.products)) {
+        try { if (AppDb.safeSet) { AppDb.safeSet("altug_products_cache", JSON.stringify(state.products)); } } catch (e) {}
+      }
       renderAll();
     }
 
     /* Hizli ilk yukleme: SSE el sıkışması surerken paralel tek-atislik REST ile
      * urunler, ayarlar ve fiyatlari ~120ms icinde ekrana getir (SSE gelirse ezmez). */
-    AppDb.once("products", function (v) { if (!sseProductsGot && v) { applyProducts(v, false); } });
-    AppDb.once("settings", function (v) { if (!sseSettingsGot && v) { applySettings(v, false); } });
-    AppDb.once("marketPrices", function (v) { if (!sseMarketGot && v) { applyMarket(v, false); } });
+    AppDb.once("products", function (v, err) { if (!err && !sseProductsGot && v) { applyProducts(v, false, err); } });
+    AppDb.once("settings", function (v, err) { if (!err && !sseSettingsGot && v) { applySettings(v, false, err); } });
+    AppDb.once("marketPrices", function (v, err) { if (!err && v) { applyMarket(v, false, err); } });
 
-    AppDb.subscribe("marketPrices", function (v) { applyMarket(v, true); }, pollMs);
-    AppDb.subscribe("settings", function (v) { applySettings(v, true); }, pollMs);
-    AppDb.subscribe("products", function (v) { applyProducts(v, true); }, pollMs);
-    /* Multi-tab baglanti limiti: TV 3 SSE acar (marketPrices, settings, products);
-     * admin 2 SSE acar -> toplam 5 < 6. Kalan yollar 3 sn REST poll ile guncellenir. */
-    AppDb.poll("currencyAdjustments", function (v) {
+    /* Multi-tab baglanti limiti: TV sadece 2 SSE acar (settings, products);
+     * canli fiyat akisi ayri host uzerinden WebSocket ile gelir. */
+    AppDb.subscribe("settings", function (v, err) { applySettings(v, true, err); }, 5000);
+    AppDb.subscribe("products", function (v, err) { applyProducts(v, true, err); }, 5000);
+    AppDb.poll("marketPrices", function (v, err) { applyMarket(v, false, err); }, 8000);
+    AppDb.poll("currencyAdjustments", function (v, err) {
+      if (err) { return; }
       state.adjustments = v || {};
-      try { if (AppDb.safeSet) { AppDb.safeSet("altug_adj_cache", JSON.stringify(state.adjustments)); } } catch (e) {}
+      if (hasKeys(state.adjustments)) {
+        try { if (AppDb.safeSet) { AppDb.safeSet("altug_adj_cache", JSON.stringify(state.adjustments)); } } catch (e) {}
+      }
       renderCurrencies(); renderTheme2();
-    }, pollMs);
-    AppDb.poll("advertisements", function (v) {
+    }, 5000);
+    AppDb.poll("advertisements", function (v, err) {
+      if (err) { return; }
       state.ads = v || {};
       var sig = "";
       try { sig = JSON.stringify(state.ads); } catch (e) { sig = String(Date.now()); }
@@ -530,9 +552,14 @@
         lastAdsSig = sig;
         startAdRotation();
       }
-    }, pollMs);
-    AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderLiveDot(); renderTheme2(); }, pollMs);
-    AppDb.poll("branding", function (v) {
+    }, 20000);
+    AppDb.poll("connectionStatus", function (v, err) {
+      if (err) { return; }
+      state.status = v || {};
+      renderLiveDot(); renderTheme2();
+    }, 20000);
+    AppDb.poll("branding", function (v, err) {
+      if (err) { return; }
       state.branding = v || {};
       var logo = byId("tv-logo"), brand = byId("tv-brand-name");
       if (logo) {
@@ -541,7 +568,34 @@
       }
       if (brand && v && v.name) { setText("tv-brand-name", v.name); }
       renderTheme2();
-    }, pollMs);
+    }, 20000);
+
+    /* Bos urun/ayar kurtarma zamanlayicisi: mobil baglanti takilirsa 2.5 sn'de bir dene */
+    var rescueTimer = setInterval(function () {
+      var needProd = !hasKeys(state.products);
+      var needSet = !hasKeys(state.settings);
+      if (!needProd && !needSet) {
+        clearInterval(rescueTimer);
+        rescueTimer = null;
+        return;
+      }
+      if (needProd) {
+        AppDb.once("products", function (v, err) { if (!err && hasKeys(v)) { applyProducts(v, false, err); } });
+      }
+      if (needSet) {
+        AppDb.once("settings", function (v, err) { if (!err && hasKeys(v)) { applySettings(v, false, err); } });
+      }
+    }, 2500);
+    try {
+      if (typeof document !== "undefined" && document.addEventListener) {
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden && !hasKeys(state.products)) {
+            AppDb.once("products", function (v, err) { if (!err && hasKeys(v)) { applyProducts(v, false, err); } });
+          }
+        });
+      }
+    } catch (e) {}
+
     /* Canlilik gostergesi 15 sn'de bir tazeligi yeniden kontrol etsin */
     setInterval(function () { try { renderLiveDot(); renderUpdated(); renderTheme2(); } catch (e) {} }, 15000);
   }
@@ -551,19 +605,28 @@
     try {
       var any = false;
       var rawProd = AppDb.safeGet ? AppDb.safeGet("altug_products_cache") : null;
-      if (rawProd && !state.products) {
-        state.products = JSON.parse(rawProd);
-        any = true;
+      if (rawProd && !hasKeys(state.products)) {
+        var parsedProd = JSON.parse(rawProd);
+        if (hasKeys(parsedProd)) {
+          state.products = parsedProd;
+          any = true;
+        }
       }
       var rawSet = AppDb.safeGet ? AppDb.safeGet("altug_settings_cache") : null;
-      if (rawSet && !state.settings) {
-        state.settings = JSON.parse(rawSet);
-        any = true;
+      if (rawSet && !hasKeys(state.settings)) {
+        var parsedSet = JSON.parse(rawSet);
+        if (hasKeys(parsedSet)) {
+          state.settings = parsedSet;
+          any = true;
+        }
       }
       var rawAdj = AppDb.safeGet ? AppDb.safeGet("altug_adj_cache") : null;
-      if (rawAdj && !state.adjustments) {
-        state.adjustments = JSON.parse(rawAdj);
-        any = true;
+      if (rawAdj && !hasKeys(state.adjustments)) {
+        var parsedAdj = JSON.parse(rawAdj);
+        if (hasKeys(parsedAdj)) {
+          state.adjustments = parsedAdj;
+          any = true;
+        }
       }
       var cached = AppDb.readMarketCache();
       if (cached && !state.market) {

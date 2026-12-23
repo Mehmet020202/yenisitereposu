@@ -14,7 +14,7 @@
  * ===================================================================== */
 "use strict";
 
-var CACHE_NAME = "altug-pwa-v16";
+var CACHE_NAME = "altug-pwa-v17";
 
 /* Goreli yollar: site alt klasorde yayinlansa da (or. /site/) calisir. */
 var SHELL = [

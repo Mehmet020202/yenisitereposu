@@ -177,19 +177,19 @@
 
   /* ---------- ABONELIKLER ---------- */
   function subscribeAll() {
-    AppDb.subscribe("marketPrices", function (v) {
-      if (v) {
-        if (fallbackAdminMgr) {
-          fallbackAdminMgr.onCloudMarket(v);
-        } else {
-          var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
-          var inc = v.updatedAt ? v.updatedAt : 0;
-          if (inc >= cur) { state.market = v; }
-          renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
-        }
+    AppDb.poll("marketPrices", function (v, err) {
+      if (err || !v) { return; }
+      if (fallbackAdminMgr) {
+        fallbackAdminMgr.onCloudMarket(v);
+      } else {
+        var cur = state.market && state.market.updatedAt ? state.market.updatedAt : 0;
+        var inc = v.updatedAt ? v.updatedAt : 0;
+        if (inc >= cur) { state.market = v; }
+        renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
       }
-    });
-    AppDb.subscribe("settings", function (v) {
+    }, 8000);
+    AppDb.subscribe("settings", function (v, err) {
+      if (err) { return; }
       state.settings = v || {};
       syncSettingsUi();
       syncAdjustUi();
@@ -204,15 +204,15 @@
         });
       }
     });
-    /* Multi-tab baglanti limiti (tarayici basina ~6 HTTP/1.1 soket): admin sadece 2 SSE acar;
-     * diger 7 yol 5 sn aralikli hafif REST poll kullanir ki admin+tv ayni anda tikamasin. */
-    AppDb.poll("products", function (v) { state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 5000);
-    AppDb.poll("currencyAdjustments", function (v) { state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 5000);
-    AppDb.poll("advertisements", function (v) { state.ads = v || {}; renderAds(); renderOverview(); }, 5000);
-    AppDb.poll("connectionStatus", function (v) { state.status = v || {}; renderConn(); renderOverview(); }, 5000);
-    AppDb.poll("branding", function (v) { state.branding = v || {}; syncBrandingUi(); }, 5000);
+    /* Multi-tab baglanti limiti: admin sadece 1 SSE acar (settings);
+     * TV 2 SSE acar -> toplam 3 SSE (< 6 tarayici limiti). */
+    AppDb.poll("products", function (v, err) { if (err) { return; } state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 5000);
+    AppDb.poll("currencyAdjustments", function (v, err) { if (err) { return; } state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 5000);
+    AppDb.poll("advertisements", function (v, err) { if (err) { return; } state.ads = v || {}; renderAds(); renderOverview(); }, 5000);
+    AppDb.poll("connectionStatus", function (v, err) { if (err) { return; } state.status = v || {}; renderConn(); renderOverview(); }, 5000);
+    AppDb.poll("branding", function (v, err) { if (err) { return; } state.branding = v || {}; syncBrandingUi(); }, 5000);
     try { updatePermBanner(); renderAccountInfo(); } catch (e) {}
-    AppDb.poll("operationLogs", function (v) { state.logs = v || {}; renderLogs(); }, 5000);
+    AppDb.poll("operationLogs", function (v, err) { if (err) { return; } state.logs = v || {}; renderLogs(); }, 5000);
   }
 
   /* ---------- KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------

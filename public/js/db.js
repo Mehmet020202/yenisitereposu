@@ -379,7 +379,7 @@ var AppDb = (function () {
   }
 
   function once(path, handler) {
-    restGet(path, function (v) { try { handler(v); } catch (e) {} });
+    restGet(path, function (v, err) { try { handler(v, err || null); } catch (e) {} });
   }
 
   /* ---------- REST OKUYUCU (SDK cokmesine dayanikli, ES5/XHR) ----------
@@ -485,13 +485,13 @@ var AppDb = (function () {
             failures = 0;
           }
           try { handler(hasValue ? lastValue : null, error || null); } catch (e) {}
-          var delay = error ? Math.min(baseMs * Math.pow(2, failures), 60000) : baseMs;
+          var delay = error ? Math.min(baseMs * Math.pow(2, failures), 15000) : baseMs;
           timer = setTimeout(tick, delay);
         });
       } catch (e) {
         failures++;
         if (window.console && console.warn) { console.warn("Firebase poll hatasi (" + path + "): " + e.message); }
-        timer = setTimeout(tick, Math.min(baseMs * Math.pow(2, failures), 60000));
+        timer = setTimeout(tick, Math.min(baseMs * Math.pow(2, failures), 15000));
       }
     }
     tick();
