@@ -1,147 +1,293 @@
 /* =====================================================================
- * ALTUG KUYUMCULUK - Yonetim Paneli Stilleri (telefon/tablet/PC uyumlu)
+ * ALTUG KUYUMCULUK - Yonetim Paneli Stilleri (Modern Zeytin & Altin)
  * ===================================================================== */
 
 html, body {
   margin: 0; padding: 0;
-  font-family: "Segoe UI", Arial, Helvetica, sans-serif;
-  background: #f2f3f7;
-  color: #23262f;
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+  background: #f3f2ec;
+  color: #23281d;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* ---------- TOPBAR ---------- */
 #admin-topbar {
-  background: #1b1d26;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #1b2418 0%, #2b3722 100%);
   color: #ffffff;
-  padding: 12px 18px;
-  overflow: hidden;
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+  box-shadow: 0 4px 16px rgba(20, 28, 16, 0.22);
 }
-.topbar-brand { font-weight: bold; font-size: 18px; color: #e8c547; float: left; }
-.topbar-user { float: right; margin-right: 14px; line-height: 30px; font-size: 13px; color: #bbbbbb; }
+.topbar-brand {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: bold;
+  font-size: 17px;
+  letter-spacing: 1.2px;
+  color: #f0cf6e;
+  margin-right: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-user {
+  font-size: 12px;
+  color: #d6dcc9;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 5px 11px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 680px) {
+  #admin-topbar { padding: 10px 12px; gap: 6px; }
+  .topbar-brand { font-size: 14px; letter-spacing: 0.5px; }
+  .topbar-user { display: none; }
+}
 
 /* ---------- LAYOUT ---------- */
-#admin-layout { overflow: hidden; }
+#admin-layout {
+  display: flex;
+  min-height: calc(100vh - 58px);
+}
 #admin-menu {
-  float: left;
-  width: 230px;
-  background: #23262f;
-  min-height: 80vh;
-  padding: 10px 0;
+  flex: 0 0 250px;
+  width: 250px;
+  background: #1e261b;
+  padding: 14px 10px 24px;
+  box-sizing: border-box;
+  border-right: 1px solid rgba(212, 175, 55, 0.16);
 }
 .menu-item {
   display: block;
   width: 100%;
   text-align: left;
-  background: none;
+  background: transparent;
   border: 0;
-  color: #cfd2da;
-  padding: 11px 18px;
-  font-size: 14px;
-  cursor: pointer;
   border-left: 3px solid transparent;
+  border-radius: 9px;
+  color: #cfd6c5;
+  padding: 10px 13px;
+  margin-bottom: 3px;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
-.menu-item:hover { background: #2c303c; color: #ffffff; }
-.menu-item.active { background: #2c303c; color: #e8c547; border-left-color: #e8c547; }
-.menu-setup { color: #e67e22; }
+.menu-item:hover { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+.menu-item.active {
+  background: rgba(232, 197, 71, 0.15);
+  color: #f4d877;
+  font-weight: 700;
+  border-left-color: #e8c547;
+}
+.menu-setup { color: #f3a65e; }
 
 #admin-content {
-  margin-left: 230px;
-  padding: 22px 28px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 1180px;
+  padding: 24px 28px 40px;
+  box-sizing: border-box;
 }
-.section h2 { margin-top: 0; font-size: 20px; color: #1b1d26; }
-.section h3 { font-size: 16px; color: #555; }
+.section h2 {
+  margin: 0 0 14px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  color: #26301d;
+  letter-spacing: 0.3px;
+}
+.section h3 { font-size: 16px; color: #364129; margin-bottom: 10px; }
+
+/* ---------- HIZLI ERISIM CUBUGU (Genel Bakis) ---------- */
+.quick-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.quick-btn {
+  background: #ffffff;
+  color: #313d25;
+  border: 1px solid #d8d3be;
+  border-radius: 20px;
+  padding: 8px 15px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(38, 48, 29, 0.06);
+  transition: all 0.14s ease;
+}
+.quick-btn:hover {
+  background: #465331;
+  color: #f6e29c;
+  border-color: #465331;
+}
 
 /* ---------- ELEMANLAR ---------- */
 .btn {
-  background: #1b1d26;
-  color: #ffffff;
-  border: 0;
+  background: linear-gradient(135deg, #4b5734 0%, #374225 100%);
+  color: #f6e29c;
+  border: 1px solid rgba(212, 175, 55, 0.35);
   padding: 10px 18px;
   font-size: 13px;
-  font-weight: bold;
+  font-weight: 700;
+  letter-spacing: 0.4px;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 9px;
   display: inline-block;
   text-decoration: none;
+  box-shadow: 0 3px 10px rgba(45, 56, 30, 0.16);
+  transition: filter 0.14s ease, transform 0.1s ease;
 }
-.btn:hover { background: #333848; }
-.btn-small { padding: 6px 12px; font-size: 12px; margin-left: 8px; }
-.btn-outline { background: transparent; border: 1px solid #e8c547; color: #e8c547; }
+.btn:hover { filter: brightness(1.08); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.65; cursor: wait; }
+.btn-small { padding: 7px 12px; font-size: 12px; margin-left: 0; }
+.btn-outline {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(240, 207, 110, 0.65);
+  color: #f0cf6e;
+  box-shadow: none;
+}
+.btn-outline:hover { background: rgba(240, 207, 110, 0.16); }
 .btn-x {
-  background: #eef0f5;
-  border: 1px solid #c8ccd8;
-  color: #23262f;
-  padding: 4px 8px;
-  font-size: 11px;
+  background: #f4f2e8;
+  border: 1px solid #d5cfb9;
+  color: #2f3825;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: 7px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
-.btn-danger { background: #fbeaea; border-color: #d98b8b; color: #a33030; }
+.btn-x:hover { background: #e8e3d0; border-color: #b5ad91; }
+.btn-edit {
+  background: #e9f0e2;
+  border-color: #b8c9a5;
+  color: #2c4320;
+}
+.btn-edit:hover { background: #dce7d1; }
+.btn-danger { background: #fbeaea; border-color: #e0a5a5; color: #a33030; }
+.btn-danger:hover { background: #f6dada; }
 .btn-archive { background: #fdf3e3; border-color: #d8b878; color: #8a6420; }
 
 .panel {
   background: #ffffff;
-  border: 1px solid #dde1ea;
-  border-radius: 4px;
-  padding: 14px;
+  border: 1px solid #e4e0d0;
+  border-radius: 14px;
+  padding: 18px 20px;
   margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(38, 48, 29, 0.05);
 }
-.panel input, .section input[type="text"], select {
-  padding: 9px 10px;
-  border: 1px solid #c8ccd8;
-  border-radius: 3px;
+.panel input, .section input[type="text"], .section input[type="number"], select {
+  padding: 10px 12px;
+  border: 1px solid #d4cfb9;
+  border-radius: 9px;
+  background: #fcfbf7;
   font-size: 14px;
-  margin: 4px 8px 4px 0;
-  min-width: 160px;
+  color: #23281d;
+  margin: 4px 8px 6px 0;
+  min-width: 155px;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.section label { display: block; font-size: 13px; color: #556; margin-top: 10px; }
-.check-line, .radio-line { font-size: 14px; color: #23262f; margin-top: 12px; }
+.panel input:focus, .section input[type="text"]:focus, .section input[type="number"]:focus, select:focus {
+  border-color: #b59028;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.16);
+}
+.section label { display: block; font-size: 13px; font-weight: 600; color: #4f543e; margin-top: 10px; }
+.check-line, .radio-line { font-size: 14px; font-weight: 500; color: #262c1f; margin-top: 12px; cursor: pointer; }
+.check-line input, .radio-line input { accent-color: #4b5734; }
 
 .tbl {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   background: #ffffff;
+  border: 1px solid #e4e0d0;
+  border-radius: 14px;
+  overflow: hidden;
   margin: 12px 0;
-  font-size: 13px;
+  font-size: 13.5px;
+  box-shadow: 0 4px 16px rgba(38, 48, 29, 0.05);
 }
 .tbl th {
-  background: #1b1d26;
-  color: #e8c547;
+  background: #242e1f;
+  color: #f0cf6e;
   text-align: left;
-  padding: 8px 10px;
+  padding: 11px 12px;
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
 }
-.tbl td { border-bottom: 1px solid #e4e7ef; padding: 6px 10px; }
-.cell-input { width: 90%; padding: 5px; border: 1px solid #dde1ea; border-radius: 2px; }
+.tbl td {
+  border-bottom: 1px solid #efece0;
+  padding: 10px 12px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr:hover td { background: #f8f6ec; }
+.prod-name-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #26301d;
+  text-align: left;
+  cursor: pointer;
+}
+.prod-name-btn:hover { color: #8a6420; text-decoration: underline; }
+.prod-live-price { font-size: 12.5px; color: #3d4d2c; font-weight: 600; white-space: nowrap; }
+.prod-actions { white-space: nowrap; }
+.prod-actions .btn-x { margin-right: 4px; }
+.cell-input { width: 90%; padding: 6px 8px; border: 1px solid #d4cfb9; border-radius: 6px; }
 .cell-num { width: 70px; }
-.muted { color: #8a8fa0; font-size: 13px; }
-/* Genis tablolar icin yatay kaydirma sarmalayicisi (telefon/tablet) */
+.muted { color: #7a7d6d; font-size: 13px; }
 .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 12px 0; }
 .tbl-scroll .tbl { margin: 0; }
 
-.cards { overflow: hidden; }
-.card {
-  float: left;
-  width: 220px;
-  background: #ffffff;
-  border: 1px solid #dde1ea;
-  border-radius: 4px;
-  padding: 14px;
-  margin: 0 14px 14px 0;
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 14px;
 }
-.card-t { font-size: 12px; color: #8a8fa0; text-transform: uppercase; }
-.card-v { font-size: 17px; font-weight: bold; margin-top: 6px; }
-.card-v.ok { color: #1e9e5a; }
-.card-v.bad { color: #c0392b; }
-.card-v.warn { color: #d68910; }
+.card {
+  background: #ffffff;
+  border: 1px solid #e4e0d0;
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: 0 4px 14px rgba(38, 48, 29, 0.05);
+}
+.card-t { font-size: 11px; font-weight: 700; color: #7c7b64; letter-spacing: 0.6px; text-transform: uppercase; }
+.card-v { font-size: 16.5px; font-weight: 700; color: #26301d; margin-top: 7px; font-variant-numeric: tabular-nums; }
+.card-v.ok { color: #1d8a4e; }
+.card-v.bad { color: #b3261e; }
+.card-v.warn { color: #b7791f; }
 
 .preview-box {
   background: #fffdf2;
-  border: 1px solid #e8c547;
-  border-radius: 4px;
-  padding: 12px 16px;
+  border: 1px solid #e4d189;
+  border-radius: 12px;
+  padding: 13px 16px;
   margin-top: 14px;
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #36392c;
 }
 
 /* ---------- TV ONIZLEME ---------- */
@@ -149,8 +295,8 @@ html, body {
   width: 100%;
   max-width: 960px;
   background: #101014;
-  border: 4px solid #1b1d26;
-  border-radius: 6px;
+  border: 4px solid #1b2418;
+  border-radius: 10px;
   overflow: hidden;
 }
 #tv-preview-frame {
@@ -169,13 +315,16 @@ html, body {
   position: fixed;
   bottom: 22px;
   right: 22px;
-  background: #1b1d26;
-  color: #e8c547;
+  background: #1e2719;
+  color: #f4d877;
+  border: 1px solid rgba(212, 175, 55, 0.45);
   padding: 12px 20px;
-  border-radius: 4px;
-  font-size: 14px;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-  z-index: 999;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+  z-index: 1200;
+  max-width: 88vw;
 }
 
 /* ---------- LOGIN ---------- */
@@ -369,50 +518,148 @@ html, body {
 /* ---------- URUN DUZENLEME MODALI ---------- */
 .modal-overlay {
   position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-  background: rgba(20, 22, 30, 0.55);
+  background: rgba(20, 28, 16, 0.58);
+  backdrop-filter: blur(3px);
   display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
   z-index: 1000;
 }
 .modal-box {
-  background: #ffffff; border-radius: 6px; padding: 22px 24px;
-  width: 360px; max-width: 92%;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  background: #fdfcf7;
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  border-radius: 16px;
+  padding: 24px 24px 20px;
+  width: 420px; max-width: 100%;
+  box-sizing: border-box;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.38);
 }
-.modal-title { font-size: 18px; font-weight: bold; color: #1b1d26; margin-bottom: 4px; }
-.modal-box label { display: block; font-size: 13px; color: #556; margin: 12px 0 4px; }
+.modal-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px; font-weight: bold; color: #26301d; margin-bottom: 6px;
+}
+.modal-box label { display: block; font-size: 12.5px; font-weight: 600; color: #4f543e; margin: 12px 0 5px; }
 .modal-box input {
-  width: 100%; box-sizing: border-box; padding: 10px;
-  border: 1px solid #c8ccd8; border-radius: 3px; font-size: 15px; margin: 0;
+  width: 100%; box-sizing: border-box; padding: 11px 12px;
+  border: 1px solid #d4cfb9; border-radius: 10px; background: #ffffff;
+  font-size: 15px; color: #23281d; margin: 0; outline: none;
 }
-.modal-error { color: #c0392b; font-size: 13px; min-height: 18px; margin-top: 10px; }
-.modal-actions { margin-top: 18px; }
-.modal-actions .btn { margin-right: 10px; }
-.btn-ghost { background: #eef0f5; color: #23262f; border: 1px solid #c8ccd8; }
-.btn-ghost:hover { background: #e2e5ee; }
+.modal-box input:focus {
+  border-color: #b59028;
+  box-shadow: 0 0 0 3px rgba(201, 162, 39, 0.18);
+}
+.modal-error { color: #b3261e; font-size: 13px; min-height: 18px; margin-top: 10px; }
+.modal-actions { display: flex; gap: 10px; margin-top: 14px; }
+.modal-actions .btn { flex: 1 1 auto; text-align: center; margin-right: 0; }
+.btn-ghost { background: #f2efe3; color: #2f3825; border: 1px solid #d5cfb9; box-shadow: none; }
+.btn-ghost:hover { background: #e6e1cf; }
 
-/* ---------- RESPONSIVE ---------- */
-@media (max-width: 800px) {
-  #admin-menu { float: none; width: 100%; min-height: 0; overflow-x: auto; white-space: nowrap; }
-  .menu-item { display: inline-block; width: auto; border-left: 0; border-bottom: 3px solid transparent; }
-  .menu-item.active { border-bottom-color: #e8c547; }
-  #admin-content { margin-left: 0; padding: 16px; }
-  .card { width: 46%; }
+/* ---------- RESPONSIVE (TABLET & TELEFON) ---------- */
+@media (max-width: 860px) {
+  #admin-layout { display: block; min-height: 0; }
+  #admin-menu {
+    position: sticky;
+    top: 52px;
+    z-index: 40;
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    white-space: nowrap;
+    padding: 9px 12px;
+    border-right: 0;
+    border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+  }
+  .menu-item {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+    padding: 8px 13px;
+    font-size: 12.5px;
+    border-left: 0;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .menu-item.active {
+    background: rgba(232, 197, 71, 0.22);
+    color: #f6df85;
+  }
+  #admin-content { padding: 16px; }
+  .cards { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+}
+
+/* ---------- MOBIL URUN KARTLARI (<=680px: yatay kaydirma YOK!) ---------- */
+@media (max-width: 680px) {
+  #products-table {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  #products-table tr:first-child { display: none; }
+  #products-table tr {
+    display: block;
+    background: #ffffff;
+    border: 1px solid #e4e0d0;
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 3px 10px rgba(38, 48, 29, 0.05);
+  }
+  #products-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px dashed #ece8d9;
+    white-space: normal;
+  }
+  #products-table td:last-child { border-bottom: 0; padding-top: 10px; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+  #products-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    color: #7c7b64;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-right: 10px;
+  }
+  #products-table td.prod-cell-name {
+    border-bottom: 1px solid #ece8d9;
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+    font-size: 15.5px;
+  }
+  #products-table td.prod-cell-name::before,
+  #products-table td.prod-actions::before { display: none; }
+  #products-table td.prod-actions .btn-x {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 8px 10px;
+    font-size: 12px;
+    margin: 0;
+  }
+  #products-table tr:hover td { background: transparent; }
+  #products-table td[colspan] { justify-content: center; border: 0; }
+  #products-table td[colspan]::before { display: none; }
 }
 
 /* ---------- TELEFON (~520px ve alti) ---------- */
 @media (max-width: 520px) {
   #admin-content { padding: 12px; }
-  .section h2 { font-size: 17px; }
-  .panel input, .section input[type="text"], select {
+  .section h2 { font-size: 19px; }
+  .panel { padding: 14px; }
+  .panel input, .section input[type="text"], .section input[type="number"], select {
     display: block; width: 100%; min-width: 0; box-sizing: border-box; margin: 0 0 8px;
   }
   .panel .btn { display: block; width: 100%; margin-top: 4px; }
   .tbl { font-size: 12px; }
-  .tbl th, .tbl td { padding: 6px 8px; }
-  .btn-x { padding: 5px 7px; font-size: 11px; }
-  td button + button { margin-left: 4px; }
-  .card { width: 100%; }
-  .modal-box { padding: 18px; }
+  .tbl th, .tbl td { padding: 7px 8px; }
+  .card { padding: 12px 13px; }
+  .card-v { font-size: 15px; }
+  .modal-box { padding: 20px 18px; }
+  .quick-nav { gap: 6px; }
+  .quick-btn { padding: 7px 11px; font-size: 12px; }
 }
 
 /* ---------- KULLANICI EKRANI TASARIM YONETIMI (sec-themes) ---------- */

@@ -686,11 +686,48 @@
   }
   /* ---------- MAIN ---------- */
   function main() {
+    var qs = window.location.search || "";
+    var isThumbMode = /[?&]uiThumb=1/.test(qs);
+    var isPreviewMode = /[?&]uiPreview=1/.test(qs);
+
     startClock();
-    initFallbackManager();
     /* Tasarim katmani: Firebase ayarlari gelmeden son bilinen/yayinlanan
      * tasarim (veya ?uiTheme onizlemesi) hemen uygulansin. */
     try { if (window.ThemeManager) { ThemeManager.init(); } } catch (e) {}
+
+    /* Kucuk kart onizlemesi ve admin onizlemesi: SSE/WebSocket ACMA!
+     * Aksi halde admin panelindeki gizli iframe'ler tarayicinin 6-baglanti
+     * limitini tuketip Urun Yonetimini dakikalarca bekletir. */
+    if (isThumbMode || isPreviewMode) {
+      try { applyTheme(); renderThemeToggle(); renderWhatsApp(); } catch (e) {}
+      renderFromCache();
+      var loadMissing = function (path, applyFn) {
+        AppDb.once(path, function (v, err) {
+          if (!err && v) { applyFn(v); renderAll(); }
+        });
+      };
+      if (isPreviewMode || !hasKeys(state.products)) {
+        loadMissing("products", function (v) { state.products = v; });
+      }
+      if (isPreviewMode || !hasKeys(state.settings)) {
+        loadMissing("settings", function (v) { state.settings = v; });
+      }
+      if (isPreviewMode || !state.market) {
+        loadMissing("marketPrices", function (v) { state.market = v; });
+      }
+      if (isPreviewMode) {
+        loadMissing("currencyAdjustments", function (v) { state.adjustments = v; });
+        loadMissing("branding", function (v) {
+          state.branding = v;
+          var logo = byId("tv-logo"), brand = byId("tv-brand-name");
+          if (logo && v.logoUrl) { logo.style.display = ""; logo.src = v.logoUrl; }
+          if (brand && v.name) { setText("tv-brand-name", v.name); }
+        });
+      }
+      return;
+    }
+
+    initFallbackManager();
     /* Sag-alt tema butonu: her tiklamada siradaki tema (yalniz bu cihazda). */
     try {
       var tb = byId("tv-theme-toggle");

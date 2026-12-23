@@ -135,8 +135,8 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   margin-bottom: 4px;
 }
 .t2-cur-lbl { color: #cfd0b4; }
-.t2-cur-buy { color: #ffffff; font-weight: bold; font-size: 15px; white-space: nowrap; }
-.t2-cur-sell { color: #ecc94b; font-weight: bold; font-size: 15px; white-space: nowrap; }
+.t2-cur-buy { color: #ffffff; font-weight: bold; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.t2-cur-sell { color: #ecc94b; font-weight: bold; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---------- C. URUN NAVIGASYONU ---------- */
 #t2-toolbar {
@@ -233,6 +233,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   font-size: 16px;
   color: #33472f; /* koyu yesil alis */
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .t2-psell {
   -webkit-box-flex: 0; flex: 0 0 30%;
@@ -240,7 +241,7 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   padding-right: 6px;
   white-space: nowrap;
 }
-.t2-psell-val { font-weight: 700; font-size: 16px; color: #8a6420; } /* altin/kahverengi satis */
+.t2-psell-val { font-weight: 700; font-size: 16px; color: #8a6420; font-variant-numeric: tabular-nums; } /* altin/kahverengi satis */
 .t2-pdir { display: inline; margin-left: 5px; font-size: 11px; font-weight: 700; line-height: 1; }
 .t2-pdir-up { color: #2e7d32; }
 .t2-pdir-down { color: #c0392b; }
@@ -397,10 +398,18 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
 #t2-drawer-box a:hover { color: #8a6420; }
 #t2-drawer-box button { margin-top: 12px; }
 
-/* ---------- IBAN PILL (header) + IBAN PANELI ---------- */
+/* ---------- IBAN / ADRES / YONETIM PILL (header) + IBAN PANELI ---------- */
+.t2-header-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
 .t2-iban-pill {
   display: inline-block;
-  margin-top: 8px;
+  margin-top: 0;
   padding: 5px 16px;
   border: 1px solid rgba(236, 201, 75, 0.65);
   border-radius: 16px;
@@ -408,22 +417,36 @@ html.ui-theme-1, html.ui-theme-1 body { overflow: hidden; }
   color: #ecc94b;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   cursor: pointer;
 }
 .t2-iban-pill:hover { background: rgba(255, 255, 255, 0.14); }
-.t2-admin-btn {
+.t2-header-pill {
   display: none;
-  margin-top: 8px;
-  margin-left: 8px;
   padding: 5px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(236, 201, 75, 0.45);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.08);
   color: #f3efdf;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.t2-header-pill:hover { background: rgba(255, 255, 255, 0.18); }
+.t2-admin-btn {
+  display: none;
+  margin-top: 0;
+  margin-left: 0;
+  padding: 5px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3efdf;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
   text-decoration: none;
   cursor: pointer;
 }
@@ -540,28 +563,77 @@ html.ui-preview-on body { padding-top: 30px; }
   .t2-psell { flex: 0 0 32%; }
 }
 
-/* ---------- TABLET (768-1023px): alt menu yok, icerik ortalanir -------- */
+/* ---------- TABLET DIKEY (768-959px): dengeli kart duzeni, ortali ---------- */
 @media (min-width: 768px) {
-  #theme2-root { padding-bottom: 70px; }
-  #t2-bottom-nav { -webkit-box-pack: center; justify-content: center; padding-bottom: 6px; }
-  #t2-bottom-nav button, #t2-bottom-nav a { -webkit-box-flex: 0; flex: 0 0 130px; }
+  .t2-header-pill { display: inline-block; }
   .t2-admin-btn { display: inline-block; }
-  #t2-band { padding: 0 10px; }
-  #t2-header, #t2-ticker { max-width: 720px; margin-left: auto; margin-right: auto; }
-  #t2-content-wrap { max-width: 1000px; margin-left: auto; margin-right: auto; }
-  .t2-whatsapp { bottom: 84px; }
 }
-
-/* ---------- MASAUSTU (>=1024px): yesil band tam genislik, kartlar bantta -- */
-@media (min-width: 1024px) {
-  #t2-band { padding: 0 10px; }
-  #t2-header, #t2-ticker { max-width: 1000px; }
-  #t2-content-wrap { max-width: 1000px; margin-left: auto; margin-right: auto; }
-  #t2-brand-name { font-size: 30px; }
-  /* Masaustunde sekmeli arayuz/arama/gizli menu gereksiz: liste zaten karsida */
-  #t2-toolbar, #t2-search-row, #t2-menu-btn { display: none; }
-  #t2-table-head { padding-top: 18px; }
-  .t2-prow { padding: 12px 18px; }
+@media (min-width: 768px) and (max-width: 959px) {
+  html:not(.tv-mode) #theme2-root {
+    max-width: 820px;
+    margin-left: auto; margin-right: auto;
+    padding: 16px 20px 88px;
+  }
+  html:not(.tv-mode) #t2-band {
+    border: 1px solid rgba(218, 183, 98, 0.34);
+    border-radius: 20px;
+    padding: 10px 20px 16px;
+    -webkit-box-shadow: 0 14px 34px rgba(31, 54, 30, 0.18);
+    box-shadow: 0 14px 34px rgba(31, 54, 30, 0.18);
+  }
+  html:not(.tv-mode) #t2-header { padding: 8px 0 6px; }
+  html:not(.tv-mode) #t2-brand-name { font-size: 28px; letter-spacing: 5px; }
+  html:not(.tv-mode) #t2-ticker {
+    padding: 10px 0 2px;
+    gap: 12px;
+  }
+  html:not(.tv-mode) .t2-cur-card {
+    background: #fffdfa;
+    border: 1px solid #e7dfca;
+    border-radius: 14px;
+    padding: 10px 14px;
+    -webkit-box-shadow: 0 6px 16px rgba(41, 61, 36, 0.10);
+    box-shadow: 0 6px 16px rgba(41, 61, 36, 0.10);
+  }
+  html:not(.tv-mode) .t2-cur-card + .t2-cur-card { border-left: 1px solid #e7dfca; }
+  html:not(.tv-mode) .t2-cur-name { color: #8b8068; font-size: 12px; }
+  html:not(.tv-mode) .t2-cur-lbl { color: #8b8068; }
+  html:not(.tv-mode) .t2-cur-buy { color: #28352a; }
+  html:not(.tv-mode) .t2-cur-sell { color: #a8750b; }
+  html:not(.tv-mode) #t2-toolbar {
+    padding: 14px 2px 10px;
+    -webkit-box-pack: start; justify-content: flex-start;
+  }
+  html:not(.tv-mode) #t2-search-row { padding: 0 2px 10px; }
+  html:not(.tv-mode) #t2-table-head {
+    background: #ffffff;
+    border: 1px solid #e7dfca;
+    border-bottom: 0;
+    border-radius: 16px 16px 0 0;
+    padding: 13px 20px;
+    color: #8b8068;
+  }
+  html:not(.tv-mode) #t2-products-body {
+    background: #ffffff;
+    border: 1px solid #e7dfca;
+    border-radius: 0 0 16px 16px;
+    padding: 0 18px 6px;
+    -webkit-box-shadow: 0 10px 24px rgba(45, 61, 39, 0.07);
+    box-shadow: 0 10px 24px rgba(45, 61, 39, 0.07);
+  }
+  html:not(.tv-mode) .t2-prow {
+    background: transparent;
+    border-radius: 0;
+    margin-bottom: 0;
+    border-bottom: 1px solid #eee9dc;
+    -webkit-box-shadow: none; box-shadow: none;
+    padding: 13px 6px;
+  }
+  html:not(.tv-mode) .t2-prow:last-child { border-bottom: 0; }
+  html:not(.tv-mode) .t2-prow:nth-child(even) { background: #f8f6ec; }
+  #t2-bottom-nav { -webkit-box-pack: center; justify-content: center; padding-bottom: 6px; }
+  #t2-bottom-nav button, #t2-bottom-nav a { -webkit-box-flex: 0; flex: 0 0 140px; }
+  .t2-whatsapp { bottom: 86px; right: 20px; }
 }
 
 /* ---------- TV MODU (html.tv-mode): pasif tam ekran, buyuk tipografi -----
@@ -609,8 +681,8 @@ html.tv-mode #t2-sidebar { display: none !important; }
 /* TV'de kisisel etkilesim (favori/arama/paylasim/menu) ve sabit buton
    gereksizdir; visibility degil DISPLAY:none -> bosluk birakmaz.
    .t2-whatsapp JS satir-ici stil yazdigi icin !important sarttir. */
-html.tv-mode #t2-menu-btn, html.tv-mode #t2-toolbar, html.tv-mode #t2-search-row, html.tv-mode #t2-fav-controls { display: none; }
-html.tv-mode #t2-iban-btn { display: none; }
+html.tv-mode #t2-menu-btn, html.tv-mode #t2-toolbar, html.tv-mode #t2-search-row, html.tv-mode #t2-fav-controls { display: none !important; }
+html.tv-mode .t2-header-actions, html.tv-mode #t2-iban-btn, html.tv-mode #t2-header-map { display: none !important; }
 html.tv-mode .t2-whatsapp { display: none !important; }
 
 /* ---------- YAN PANEL (cevirici): varsayilan GIZLI, sadece zengin masaustunde acilir --- */
@@ -669,9 +741,9 @@ html.tv-mode .t2-whatsapp { display: none !important; }
   background: #fdfcf6; color: #55603d;
   font-size: 20px; cursor: pointer;
 }
-/* Mobil (<768px): alt nav "Cevirici" butonu, yan paneli tam ekran modal
-   olarak acar. Masaustunde panel zaten sabit; bu sinif etkisiz kalir. */
-@media (max-width: 767px) {
+/* Mobil & tablet dikey (<960px): alt nav "Cevirici" butonu, yan paneli modal
+   pencere olarak acar. Yan iletisim karti modalda gizlenir. */
+@media (max-width: 959px) {
   #t2-sidebar.t2-conv-open {
     display: block; position: fixed;
     left: 0; top: 0; right: 0; bottom: 0;
@@ -680,133 +752,157 @@ html.tv-mode .t2-whatsapp { display: none !important; }
     -webkit-box-sizing: border-box; box-sizing: border-box;
   }
   #t2-sidebar.t2-conv-open #t2-converter {
-    position: relative; max-width: 420px; margin: 20px auto 0;
+    position: relative; max-width: 440px; margin: 40px auto 0;
   }
   #t2-sidebar.t2-conv-open .t2-conv-close { display: block; }
+  #t2-sidebar.t2-conv-open .t2-side-contact-panel { display: none; }
 }
 
-/* ================= ZENGIN MASAUSTU DZENI (>=1181px, tv-mode DEGIL, grid destekli) ======
- * Referans sitedeki .desktop-site mantigi: ustte yapisken yuvarlak bar +
- * ozet kartlari; altta iki sutun (sol fiyat tablosu, sag yan panel/cevirici);
- * altta yesil degrade footer. Yalnizca modern tarayicilar (grid) icin. */
-@media (min-width: 1181px) {
+/* ================= TABLET YATAY & MASAUSTU (>=960px, tv-mode DEGIL, grid destekli) ======
+ * Sticky yesil-altin ust kart + 3 beyaz ozet kart + iki sutunlu duzen:
+ * solda arac cubugu (Tumu/Favoriler/Paylas/Ara) + fiyat tablosu,
+ * sagda sticky Cevirici ve Magaza Iletisim karti, altta yesil degrade footer. */
+@media (min-width: 960px) {
   @supports (display: grid) {
+    html:not(.tv-mode) #t2-bottom-nav,
+    html:not(.tv-mode) #t2-menu-btn { display: none; }
     html:not(.tv-mode) #theme2-root {
-      max-width: 1240px;
+      max-width: 1140px;
       margin-left: auto; margin-right: auto;
-      padding: 22px 30px 40px;
+      padding: 18px 26px 40px;
     }
-    /* UST BAR: yuvarlak, yapisken yesil kart */
     html:not(.tv-mode) #t2-band {
       position: -webkit-sticky; position: sticky;
-      top: 16px;
+      top: 12px;
       z-index: 30;
       border: 1px solid rgba(218, 183, 98, 0.34);
       border-radius: 22px;
-      padding: 6px 22px 14px;
-      -webkit-box-shadow: 0 18px 44px rgba(31, 54, 30, 0.20);
-      box-shadow: 0 18px 44px rgba(31, 54, 30, 0.20);
+      padding: 8px 22px 14px;
+      -webkit-box-shadow: 0 16px 40px rgba(31, 54, 30, 0.20);
+      box-shadow: 0 16px 40px rgba(31, 54, 30, 0.20);
     }
-    html:not(.tv-mode) #t2-header { padding: 12px 0 2px; }
-    html:not(.tv-mode) #t2-brand-name { font-size: 30px; letter-spacing: 6px; }
-    /* OZET KARTLARI: krem/yesil zemin uzerinde beyaz kartlar */
+    html:not(.tv-mode) #t2-header { padding: 8px 0 6px; }
+    html:not(.tv-mode) #t2-brand-name { font-size: 28px; letter-spacing: 5px; }
     html:not(.tv-mode) #t2-ticker {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
-      gap: 16px;
-      padding: 10px 0 4px;
+      gap: 14px;
+      padding: 8px 0 2px;
     }
     html:not(.tv-mode) .t2-cur-card {
       background: #fffdfa;
       border: 1px solid #e7dfca;
-      border-radius: 16px;
-      padding: 12px 16px;
-      -webkit-box-shadow: 0 8px 20px rgba(41, 61, 36, 0.10);
-      box-shadow: 0 8px 20px rgba(41, 61, 36, 0.10);
+      border-radius: 15px;
+      padding: 10px 16px;
+      -webkit-box-shadow: 0 6px 18px rgba(41, 61, 36, 0.10);
+      box-shadow: 0 6px 18px rgba(41, 61, 36, 0.10);
     }
     html:not(.tv-mode) .t2-cur-card + .t2-cur-card { border-left: 1px solid #e7dfca; }
-    html:not(.tv-mode) .t2-cur-name { color: #8b8068; font-size: 13px; }
+    html:not(.tv-mode) .t2-cur-name { color: #8b8068; font-size: 12px; font-weight: 700; letter-spacing: 0.8px; }
     html:not(.tv-mode) .t2-cur-lbl { color: #8b8068; }
-    html:not(.tv-mode) .t2-cur-buy { color: #28352a; }
-    html:not(.tv-mode) .t2-cur-sell { color: #a8750b; }
+    html:not(.tv-mode) .t2-cur-buy { color: #28352a; font-size: 16px; }
+    html:not(.tv-mode) .t2-cur-sell { color: #a8750b; font-size: 16px; }
 
     /* IKI SUTUN ANA IZGARA */
     html:not(.tv-mode) #t2-content-wrap {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
-      column-gap: 16px;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      column-gap: 20px;
       row-gap: 0;
       max-width: none;
       margin-left: 0; margin-right: 0;
-      padding-top: 18px;
+      padding-top: 16px;
       -webkit-box-align: start; align-items: start;
     }
-    html:not(.tv-mode) #t2-table-head {
+    html:not(.tv-mode) #t2-toolbar {
+      display: -webkit-box; display: flex;
       grid-column: 1; grid-row: 1;
+      padding: 0 0 10px;
+    }
+    html:not(.tv-mode) #t2-search-row {
+      grid-column: 1; grid-row: 2;
+      padding: 0 0 10px;
+    }
+    html:not(.tv-mode) #t2-table-head {
+      grid-column: 1; grid-row: 3;
       background: #ffffff;
       border: 1px solid #e7dfca;
       border-bottom: 0;
       border-radius: 18px 18px 0 0;
-      padding: 14px 22px;
-      color: #8b8068; font-size: 12px; letter-spacing: 1px;
+      padding: 14px 24px;
+      color: #8b8068; font-size: 12px; letter-spacing: 1.2px;
       text-transform: uppercase;
     }
     html:not(.tv-mode) #t2-products-body {
-      grid-column: 1; grid-row: 2;
+      grid-column: 1; grid-row: 4;
       background: #ffffff;
       border: 1px solid #e7dfca;
       border-radius: 0 0 18px 18px;
-      padding: 0 22px 6px;
+      padding: 0 22px 8px;
       -webkit-box-shadow: 0 12px 30px rgba(45, 61, 39, 0.07);
       box-shadow: 0 12px 30px rgba(45, 61, 39, 0.07);
     }
     html:not(.tv-mode) #t2-sidebar {
-      display: block;
-      grid-column: 2; grid-row: 1 / span 2;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      grid-column: 2; grid-row: 1 / span 4;
+      position: -webkit-sticky; position: sticky;
+      top: 230px;
     }
+    html:not(.tv-mode) .t2-side-contact-panel .t2-contact-row { font-size: 13px; margin-bottom: 8px; }
+    html:not(.tv-mode) .t2-side-contact-panel .t2-map-btn { margin: 12px 0 6px; }
+    html:not(.tv-mode) .t2-side-contact-panel .t2-wa-btn { margin: 6px 0 0; }
+
     html:not(.tv-mode) #t2-footer {
-      grid-column: 1 / -1; grid-row: 3;
+      grid-column: 1 / -1; grid-row: 5;
       margin-top: 22px;
       background: linear-gradient(135deg, #1c3c23, #304d2b);
       border: 1px solid rgba(226, 188, 92, 0.42);
-      border-radius: 22px;
+      border-radius: 20px;
       color: #fffaf0;
-      padding: 20px 24px;
+      padding: 18px 24px;
       -webkit-box-shadow: 0 14px 32px rgba(31, 54, 30, 0.20);
       box-shadow: 0 14px 32px rgba(31, 54, 30, 0.20);
     }
     html:not(.tv-mode) #t2-footer .t2-note { color: #e6ca82; }
     html:not(.tv-mode) #t2-updated-row { color: #d9ca9e; }
 
-    /* TABLO SATIRLARI: kart gorunumu -> ayracizgili satirlar (referans) */
+    /* TABLO SATIRLARI: genis, okunakli ve hover vurgulu */
     html:not(.tv-mode) .t2-prow {
       background: transparent;
       border-radius: 0;
       margin-bottom: 0;
       border-bottom: 1px solid #eee9dc;
       -webkit-box-shadow: none; box-shadow: none;
-      min-height: 52px;
-      padding: 8px 0;
+      min-height: 54px;
+      padding: 10px 6px;
+      transition: background-color 0.12s ease;
     }
     html:not(.tv-mode) .t2-prow:last-child { border-bottom: 0; }
-    html:not(.tv-mode) .t2-prow:nth-child(even) { background: #f7f5ea; }
-    html:not(.tv-mode) .t2-pname { font-size: 17px; }
-    html:not(.tv-mode) .t2-pbuy { font-size: 17px; }
-    html:not(.tv-mode) .t2-psell-val { font-size: 17px; }
-    /* Ust bar sticky iken onizleme cubugu ustte kalmasin */
+    html:not(.tv-mode) .t2-prow:nth-child(even) { background: #f8f6ec; }
+    html:not(.tv-mode) .t2-prow:hover { background: #efeadd; }
+    html:not(.tv-mode) .t2-pname { font-size: 16.5px; }
+    html:not(.tv-mode) .t2-pbuy { font-size: 16.5px; }
+    html:not(.tv-mode) .t2-psell-val { font-size: 16.5px; }
+    html:not(.tv-mode) .t2-whatsapp { right: 24px; bottom: 24px; }
     html.ui-preview-on:not(.tv-mode) #t2-band { top: 46px; }
   }
 }
 
-/* ---------- GENIS MASAUSTU: ALT MENUYLE CAKISMAYI ONLE -------- */
-@media (min-width: 1181px) {
-  html:not(.tv-mode) #theme2-root { padding: 14px 30px 72px; }
-  html:not(.tv-mode) #t2-band { padding: 4px 22px 8px; }
-  html:not(.tv-mode) #t2-ticker { padding: 8px 0 4px; gap: 12px; }
-  html:not(.tv-mode) .t2-cur-card { padding: 8px 14px; }
-  html:not(.tv-mode) #t2-content-wrap { padding-top: 10px; }
-  html:not(.tv-mode) #t2-table-head { padding: 10px 22px; }
-  html:not(.tv-mode) #t2-footer { margin-top: 12px; padding: 14px 24px; }
+/* Genis masaustu (>=1200px) */
+@media (min-width: 1200px) {
+  @supports (display: grid) {
+    html:not(.tv-mode) #theme2-root { max-width: 1260px; padding: 20px 32px 44px; }
+    html:not(.tv-mode) #t2-brand-name { font-size: 32px; letter-spacing: 6px; }
+    html:not(.tv-mode) #t2-content-wrap {
+      grid-template-columns: minmax(0, 1fr) 355px;
+      column-gap: 24px;
+    }
+    html:not(.tv-mode) .t2-pname,
+    html:not(.tv-mode) .t2-pbuy,
+    html:not(.tv-mode) .t2-psell-val { font-size: 17.5px; }
+  }
 }
 
 /* ---------- MOBIL BASLIK SIGDIRMA (ALTUĞ KUYUMCULUK kesilmesin) -------- */
@@ -850,56 +946,4 @@ html.tv-mode .t2-whatsapp { display: none !important; }
 }
 @media (max-width: 400px) and (max-height: 900px) {
   #t2-brand-name { font-size: 14.5px; letter-spacing: 0.6px; }
-}
-
-@media (min-width: 768px) and (max-height: 820px) {
-  html:not(.tv-mode) #theme2-root { padding-top: 8px; padding-bottom: 58px; }
-  html:not(.tv-mode) #t2-band { padding-top: 4px; padding-bottom: 6px; border-radius: 16px; }
-  html:not(.tv-mode) #t2-header { padding: 6px 0 0; }
-  html:not(.tv-mode) #t2-brand-name { font-size: 22px; letter-spacing: 3px; }
-  html:not(.tv-mode) .t2-brand-sub { font-size: 8px; }
-  html:not(.tv-mode) #t2-ticker { padding: 6px 0 2px; gap: 8px; }
-  html:not(.tv-mode) .t2-cur-card { padding: 6px 10px; }
-  html:not(.tv-mode) .t2-cur-name { margin-bottom: 2px; font-size: 11px; }
-  html:not(.tv-mode) .t2-cur-row { margin-bottom: 1px; font-size: 11px; }
-  html:not(.tv-mode) .t2-cur-buy,
-  html:not(.tv-mode) .t2-cur-sell { font-size: 13px; }
-  html:not(.tv-mode) #t2-content-wrap { padding-top: 6px; }
-  html:not(.tv-mode) #t2-table-head { padding: 7px 16px; }
-  html:not(.tv-mode) #t2-products-body { padding: 0 16px 2px; }
-  html:not(.tv-mode) .t2-prow { height: 44px; min-height: 44px; padding: 2px 0; overflow: hidden; }
-  html:not(.tv-mode) .t2-pname,
-  html:not(.tv-mode) .t2-pbuy,
-  html:not(.tv-mode) .t2-psell-val { font-size: 14px; }
-  html:not(.tv-mode) .t2-pdir { display: inline; margin-left: 5px; font-size: 10px; }
-  html:not(.tv-mode) #t2-footer { margin-top: 8px; padding: 8px 16px; }
-  html:not(.tv-mode) .t2-note { display: none; }
-  html:not(.tv-mode) #t2-bottom-nav { height: 52px; }
-  html:not(.tv-mode) #t2-bottom-nav button,
-  html:not(.tv-mode) #t2-bottom-nav a { padding-top: 5px; padding-bottom: 4px; }
-  html:not(.tv-mode) #t2-bottom-nav svg { width: 19px; height: 19px; }
-  html:not(.tv-mode) .t2-whatsapp { bottom: 66px; }
-}
-
-@media (min-width: 768px) and (max-height: 650px) {
-  html:not(.tv-mode) #theme2-root { padding-bottom: 50px; }
-  html:not(.tv-mode) #t2-band { padding-top: 2px; padding-bottom: 3px; }
-  html:not(.tv-mode) #t2-header { padding: 2px 0 0; }
-  html:not(.tv-mode) #t2-brand-name { font-size: 18px; }
-  html:not(.tv-mode) .t2-brand-sub { display: none; }
-  html:not(.tv-mode) #t2-ticker { padding: 3px 0 0; }
-  html:not(.tv-mode) .t2-cur-name { display: none; }
-  html:not(.tv-mode) .t2-cur-row { margin-bottom: 0; }
-  html:not(.tv-mode) .t2-cur-buy,
-  html:not(.tv-mode) .t2-cur-sell { font-size: 12px; }
-  html:not(.tv-mode) #t2-table-head { padding: 2px 14px 3px; }
-  html:not(.tv-mode) .t2-prow { height: 30px; min-height: 30px; padding: 1px 0; }
-  html:not(.tv-mode) .t2-pname,
-  html:not(.tv-mode) .t2-pbuy,
-  html:not(.tv-mode) .t2-psell-val { font-size: 13px; }
-  html:not(.tv-mode) #t2-footer { padding: 3px 14px; }
-  html:not(.tv-mode) #t2-bottom-nav { height: 46px; }
-  html:not(.tv-mode) #t2-bottom-nav button span,
-  html:not(.tv-mode) #t2-bottom-nav a span { margin-top: 0; font-size: 10px; }
-  html:not(.tv-mode) .t2-whatsapp { bottom: 58px; }
 }

@@ -247,7 +247,7 @@ var Theme2 = (function () {
     var sb = byId("t2-sidebar");
     if (!sb) { return; }
     try { renderConverter(lastState); } catch (e) {}
-    if (window.innerWidth >= 1181) {
+    if (window.innerWidth >= 960) {
       try { sb.scrollIntoView({ behavior: "smooth", block: "center" }); } catch (e) {}
       return;
     }
@@ -517,7 +517,7 @@ var Theme2 = (function () {
     if (!num) { num = "905432405202"; } /* Tasarim 1 ile ayni magaza numarasi */
     var msg = s.whatsappMessage || "Merhaba, güncel altın fiyatları hakkında bilgi almak istiyorum.";
     var href = "https://wa.me/" + num + "?text=" + encodeURIComponent(msg);
-    var floatBtn = byId("t2-whatsapp"), sheetLink = byId("t2-wa-link");
+    var floatBtn = byId("t2-whatsapp"), sheetLink = byId("t2-wa-link"), sideLink = byId("t2-side-wa");
     var enabled = s.whatsappEnabled !== false;
     if (floatBtn) {
       floatBtn.href = href;
@@ -526,6 +526,10 @@ var Theme2 = (function () {
     if (sheetLink) {
       sheetLink.href = href;
       sheetLink.style.display = enabled ? "block" : "none";
+    }
+    if (sideLink) {
+      sideLink.href = href;
+      sideLink.style.display = enabled ? "block" : "none";
     }
   }
 
@@ -538,7 +542,9 @@ var Theme2 = (function () {
     if (!mapUrl || hideMap) { mapUrl = DEFAULT_MAP_URL; }
     setTxt("t2-phone", phone);
     setTxt("t2-address", address);
-    var mapIds = ["t2-map-link", "t2-bottom-map", "t2-drawer-map"];
+    setTxt("t2-side-phone", phone);
+    setTxt("t2-side-address", address);
+    var mapIds = ["t2-map-link", "t2-bottom-map", "t2-drawer-map", "t2-side-map", "t2-header-map"];
     var i, el;
     for (i = 0; i < mapIds.length; i++) {
       el = byId(mapIds[i]);

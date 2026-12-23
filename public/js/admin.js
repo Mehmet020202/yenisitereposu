@@ -175,8 +175,132 @@
     AppDb.onAuthChange(function (a) { onAuth(a); });
   }
 
+  var productsLoaded = false;
+  var adsLoaded = false;
+  var brandingLoaded = false;
+  var logsLoaded = false;
+  var logsPollStarted = false;
+
+  function hasKeys(obj) {
+    if (!obj || typeof obj !== "object") { return false; }
+    var k;
+    for (k in obj) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) { return true; }
+    }
+    return false;
+  }
+
+  function cacheAdminProducts() {
+    if (hasKeys(state.products)) {
+      try { if (AppDb.safeSet) { AppDb.safeSet("altug_products_cache", JSON.stringify(state.products)); } } catch (e) {}
+    }
+  }
+  function cacheAdminSettings() {
+    if (hasKeys(state.settings)) {
+      try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
+    }
+  }
+  function cacheAdminAdj() {
+    if (hasKeys(state.adjustments)) {
+      try { if (AppDb.safeSet) { AppDb.safeSet("altug_adj_cache", JSON.stringify(state.adjustments)); } } catch (e) {}
+    }
+  }
+
+  /* Aninda acilis: Firebase cevabi gelmeden once son bilinen urun/ayar/fiyatlari ciz */
+  function renderAdminFromCache() {
+    try {
+      var rawProd = AppDb.safeGet ? AppDb.safeGet("altug_products_cache") : null;
+      if (rawProd && !hasKeys(state.products)) {
+        var pp = JSON.parse(rawProd);
+        if (hasKeys(pp)) { state.products = pp; productsLoaded = true; }
+      }
+      var rawSet = AppDb.safeGet ? AppDb.safeGet("altug_settings_cache") : null;
+      if (rawSet && !hasKeys(state.settings)) {
+        var ps = JSON.parse(rawSet);
+        if (hasKeys(ps)) { state.settings = ps; }
+      }
+      var rawAdj = AppDb.safeGet ? AppDb.safeGet("altug_adj_cache") : null;
+      if (rawAdj && !hasKeys(state.adjustments)) {
+        var pa = JSON.parse(rawAdj);
+        if (hasKeys(pa)) { state.adjustments = pa; }
+      }
+      var cachedM = AppDb.readMarketCache ? AppDb.readMarketCache() : null;
+      if (cachedM && !hasKeys(state.market)) { state.market = cachedM; }
+      syncSettingsUi();
+      syncAdjustUi();
+      syncDataCenterUi();
+      renderProducts();
+      renderMarket();
+      renderOverview();
+      renderHasPreview();
+      renderCurPreviews();
+    } catch (e) {}
+  }
+
+  function loadAdsOnce() {
+    AppDb.once("advertisements", function (v, err) {
+      if (err) { return; }
+      adsLoaded = true;
+      state.ads = v || {};
+      renderAds(); renderOverview();
+    });
+  }
+  function loadBrandingOnce() {
+    AppDb.once("branding", function (v, err) {
+      if (err) { return; }
+      brandingLoaded = true;
+      state.branding = v || {};
+      syncBrandingUi();
+    });
+  }
+  function ensureLogsLoaded() {
+    if (logsPollStarted) { return; }
+    logsPollStarted = true;
+    AppDb.poll("operationLogs", function (v, err) {
+      if (err) { return; }
+      logsLoaded = true;
+      state.logs = v || {};
+      renderLogs();
+    }, 30000);
+  }
+
   /* ---------- ABONELIKLER ---------- */
   function subscribeAll() {
+    /* KRITIK 3'LU: urunler, ayarlar ve doviz duzeltmeleri ilk anda yuklenir. */
+    AppDb.poll("products", function (v, err) {
+      if (err) { return; }
+      if (!v && hasKeys(state.products)) { return; }
+      productsLoaded = true;
+      state.products = v || {};
+      cacheAdminProducts();
+      renderProducts(); renderOverview(); renderHasPreview();
+    }, 15000);
+    AppDb.subscribe("settings", function (v, err) {
+      if (err) { return; }
+      if (!v && hasKeys(state.settings)) { return; }
+      state.settings = v || {};
+      cacheAdminSettings();
+      syncSettingsUi();
+      syncAdjustUi();
+      syncDataCenterUi();
+      renderHasPreview();
+      renderMarket();
+      renderOverview();
+      /* ONEMLI: gizli tema iframe'lerini sayfa acilisinda ASLA olusturma!
+       * Yalnizca 11. sekme acildiysa kart rozetlerini guncelle. */
+      try { if (themesBuilt) { updateThemeCardsState(); } } catch (e) {}
+      if (fallbackAdminMgr && !dcUserDirty) {
+        fallbackAdminMgr.setDataCenter(resolveUiDataCenter(state.settings.priceDataCenter), {
+          pollIntervalSec: state.settings.canlidovizIntervalSec || 60
+        });
+      }
+    });
+    AppDb.poll("currencyAdjustments", function (v, err) {
+      if (err) { return; }
+      state.adjustments = v || {};
+      cacheAdminAdj();
+      syncAdjustUi(); renderCurPreviews(); renderMarket();
+    }, 15000);
     AppDb.poll("marketPrices", function (v, err) {
       if (err || !v) { return; }
       if (fallbackAdminMgr) {
@@ -188,31 +312,24 @@
         renderMarket(); renderOverview(); renderHasPreview(); renderCurPreviews();
       }
     }, 30000);
-    AppDb.subscribe("settings", function (v, err) {
-      if (err) { return; }
-      state.settings = v || {};
-      syncSettingsUi();
-      syncAdjustUi();
-      syncDataCenterUi();
-      renderHasPreview();
-      renderMarket();
-      renderOverview();
-      try { renderThemesSection(); } catch (e) {}
-      if (fallbackAdminMgr && !dcUserDirty) {
-        fallbackAdminMgr.setDataCenter(resolveUiDataCenter(state.settings.priceDataCenter), {
-          pollIntervalSec: state.settings.canlidovizIntervalSec || 60
-        });
-      }
-    });
-    /* Multi-tab ve kota tasarrufu: admin sadece 1 SSE acar (settings);
-     * TV 2 SSE acar -> toplam 3 SSE. Arka plan poll araliklari hafifletildi. */
-    AppDb.poll("products", function (v, err) { if (err) { return; } state.products = v || {}; renderProducts(); renderOverview(); renderHasPreview(); }, 15000);
-    AppDb.poll("currencyAdjustments", function (v, err) { if (err) { return; } state.adjustments = v || {}; syncAdjustUi(); renderCurPreviews(); renderMarket(); }, 15000);
-    AppDb.poll("advertisements", function (v, err) { if (err) { return; } state.ads = v || {}; renderAds(); renderOverview(); }, 30000);
-    AppDb.poll("connectionStatus", function (v, err) { if (err) { return; } state.status = v || {}; renderConn(); renderOverview(); }, 30000);
-    AppDb.poll("branding", function (v, err) { if (err) { return; } state.branding = v || {}; syncBrandingUi(); }, 30000);
     try { updatePermBanner(); renderAccountInfo(); } catch (e) {}
-    AppDb.poll("operationLogs", function (v, err) { if (err) { return; } state.logs = v || {}; renderLogs(); }, 30000);
+
+    /* IKINCIL YOLLAR: reklam ve marka urunlerle yarismasin diye 1.5 sn gecikmeli baslatilir.
+     * operationLogs ise yalnizca 12. Islem Gecmisi sekmesine tiklandiginda yuklenir. */
+    setTimeout(function () {
+      AppDb.poll("advertisements", function (v, err) {
+        if (err) { return; }
+        adsLoaded = true;
+        state.ads = v || {};
+        renderAds(); renderOverview();
+      }, 60000);
+      AppDb.poll("branding", function (v, err) {
+        if (err) { return; }
+        brandingLoaded = true;
+        state.branding = v || {};
+        syncBrandingUi();
+      }, 60000);
+    }, 1500);
   }
 
   /* ---------- KONTROLLÜ YEDEK YÖNETİCİSİ (FallbackManager) ----------
@@ -398,8 +515,8 @@
   function renderProducts() {
     var tbl = byId("products-table");
     if (!tbl) { return; }
-    var head = "<tr><th>Ad</th><th>Alış çarpanı</th><th>Satış çarpanı</th>" +
-      "<th>Sıra</th><th>TV</th><th>İşlemler</th></tr>";
+    var head = "<tr><th>Ürün Adı</th><th>Alış Çarpanı</th><th>Satış Çarpanı</th>" +
+      "<th>Canlı Fiyat (Alış / Satış)</th><th>Sıra</th><th>Ekran</th><th>İşlemler</th></tr>";
     var rows = "", id, p;
     var list = [];
     for (id in state.products) {
@@ -415,50 +532,87 @@
       var na = String(a.name || ""), nb = String(b.name || "");
       return na < nb ? -1 : (na > nb ? 1 : 0);
     });
-    var i, tvAction;
+    var roundStep = PriceFormatter.resolveGoldRoundStep(state.settings);
+    var i, tvAction, calc, liveTxt;
     for (i = 0; i < list.length; i++) {
       p = list[i];
       if (p.archived === true) {
         tvAction = "<span class='muted'>ARŞİVDE</span> " +
-          "<button class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>YAYINA AL</button>";
+          "<button type='button' class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>YAYINA AL</button>";
       } else if (p.active === false) {
         tvAction = "<span class='muted'>PASİF</span> " +
-          "<button class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>ETKİNLEŞTİR</button>";
+          "<button type='button' class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>ETKİNLEŞTİR</button>";
       } else if (p.tvVisible === false) {
-        tvAction = "<button class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>GÖSTER</button>";
+        tvAction = "<button type='button' class='btn-x' data-act='show' data-pid='" + escapeHtml(p._id) + "'>GÖSTER</button>";
       } else {
-        tvAction = "<button class='btn-x' data-act='tvtoggle' data-pid='" + escapeHtml(p._id) + "'>GİZLE</button>";
+        tvAction = "<button type='button' class='btn-x' data-act='tvtoggle' data-pid='" + escapeHtml(p._id) + "'>GİZLE</button>";
       }
+      calc = (state.market && state.market.hasBuy)
+        ? PriceEngine.calcProduct(p, state.market, state.settings)
+        : null;
+      liveTxt = (calc && (calc.buy !== null || calc.sell !== null))
+        ? (PriceFormatter.formatGoldTL(calc.buy, "buy", roundStep) + " / " + PriceFormatter.formatGoldTL(calc.sell, "sell", roundStep))
+        : "-";
       rows += "<tr>" +
-        "<td>" + escapeHtml(p.name) + "</td>" +
-        "<td>" + escapeHtml(String(p.buyMultiplier)) + "</td>" +
-        "<td>" + escapeHtml(String(p.sellMultiplier)) + "</td>" +
-        "<td>" + (typeof p.order === "number" ? p.order : "-") +
-        " <button class='btn-x' data-act='up' data-pid='" + escapeHtml(p._id) + "'>&uarr;</button>" +
-        "<button class='btn-x' data-act='down' data-pid='" + escapeHtml(p._id) + "'>&darr;</button></td>" +
-        "<td>" + tvAction + "</td>" +
-        "<td>" +
-        "<button class='btn-x' data-act='edit' data-pid='" + escapeHtml(p._id) + "'>DÜZENLE</button>" +
-        "<button class='btn-x btn-danger' data-act='delete' data-pid='" + escapeHtml(p._id) + "'>SİL</button>" +
+        "<td class='prod-cell-name' data-label='Ürün'><button type='button' class='prod-name-btn' data-act='edit' data-pid='" + escapeHtml(p._id) + "'>" + escapeHtml(p.name) + "</button></td>" +
+        "<td data-label='Alış Çarpanı'>" + escapeHtml(String(p.buyMultiplier).replace(".", ",")) + "</td>" +
+        "<td data-label='Satış Çarpanı'>" + escapeHtml(String(p.sellMultiplier).replace(".", ",")) + "</td>" +
+        "<td data-label='Canlı Fiyat' class='prod-live-price'>" + escapeHtml(liveTxt) + "</td>" +
+        "<td data-label='Sıra'>" + (typeof p.order === "number" ? p.order : "-") +
+        " <button type='button' class='btn-x' data-act='up' data-pid='" + escapeHtml(p._id) + "' title='Yukarı taşı'>&uarr;</button>" +
+        "<button type='button' class='btn-x' data-act='down' data-pid='" + escapeHtml(p._id) + "' title='Aşağı taşı'>&darr;</button></td>" +
+        "<td data-label='Ekran'>" + tvAction + "</td>" +
+        "<td class='prod-actions' data-label='İşlemler'>" +
+        "<button type='button' class='btn-x btn-edit' data-act='edit' data-pid='" + escapeHtml(p._id) + "'>DÜZENLE</button>" +
+        "<button type='button' class='btn-x btn-danger' data-act='delete' data-pid='" + escapeHtml(p._id) + "'>SİL</button>" +
         "</td></tr>";
     }
-    tbl.innerHTML = head + (rows || "<tr><td colspan='6' class='muted'>Ürün yok. Yukarıdan ekleyin.</td></tr>");
+    var emptyMsg = productsLoaded
+      ? "Ürün yok. Yukarıdan ekleyin."
+      : "Ürünler yükleniyor...";
+    tbl.innerHTML = head + (rows || "<tr><td colspan='7' class='muted'>" + emptyMsg + "</td></tr>");
     tbl.onclick = handleProductButtons;
     var setupBox = byId("sec-setup-box");
-    if (setupBox) { setupBox.style.display = list.length === 0 ? "block" : "none"; }
+    if (setupBox) { setupBox.style.display = (productsLoaded && list.length === 0) ? "block" : "none"; }
   }
 
   /* ---------- URUN DUZENLEME MODALI ---------- */
   var editingPid = null;
+  function renderEditPreview() {
+    var box = byId("edit-live-preview");
+    if (!box) { return; }
+    var bb = byId("edit-buy"), ss = byId("edit-sell");
+    var buy = PriceValidator.toNumber(bb ? bb.value : "");
+    var sell = PriceValidator.toNumber(ss ? ss.value : "");
+    if (!state.market || !state.market.hasBuy) {
+      box.innerHTML = "Canlı önizleme için piyasa verisi bekleniyor...";
+      return;
+    }
+    if ((!isFinite(buy) || buy <= 0) && (!isFinite(sell) || sell <= 0)) {
+      box.innerHTML = "Geçerli çarpan girin (örn. 0,907).";
+      return;
+    }
+    var roundStep = PriceFormatter.resolveGoldRoundStep(state.settings);
+    var calc = PriceEngine.calcProduct({
+      buyMultiplier: isFinite(buy) && buy > 0 ? buy : 0,
+      sellMultiplier: isFinite(sell) && sell > 0 ? sell : 0
+    }, state.market, state.settings);
+    var bTxt = (calc && calc.buy !== null) ? PriceFormatter.formatGoldTL(calc.buy, "buy", roundStep) : "-";
+    var sTxt = (calc && calc.sell !== null) ? PriceFormatter.formatGoldTL(calc.sell, "sell", roundStep) : "-";
+    box.innerHTML = "Canlı önizleme: Alış <b>" + escapeHtml(bTxt) + "</b> &middot; Satış <b>" + escapeHtml(sTxt) + "</b>";
+  }
   function openEdit(pid) {
     var p = state.products[pid];
     if (!p) { return; }
     editingPid = pid;
     var nm = byId("edit-name"), bb = byId("edit-buy"), ss = byId("edit-sell"), er = byId("edit-error");
+    var sv = byId("edit-save");
     if (nm) { nm.value = p.name || ""; }
-    if (bb) { bb.value = (typeof p.buyMultiplier === "number") ? String(p.buyMultiplier) : ""; }
-    if (ss) { ss.value = (typeof p.sellMultiplier === "number") ? String(p.sellMultiplier) : ""; }
+    if (bb) { bb.value = (typeof p.buyMultiplier === "number") ? String(p.buyMultiplier).replace(".", ",") : ""; }
+    if (ss) { ss.value = (typeof p.sellMultiplier === "number") ? String(p.sellMultiplier).replace(".", ",") : ""; }
     if (er) { er.innerHTML = ""; }
+    if (sv) { sv.disabled = false; sv.innerHTML = "KAYDET"; }
+    renderEditPreview();
     var m = byId("edit-modal");
     if (m) { m.style.display = "flex"; }
     if (nm) { try { nm.focus(); } catch (e) {} }
@@ -471,24 +625,33 @@
   function saveEdit() {
     if (!editingPid) { return; }
     var nm = byId("edit-name"), bb = byId("edit-buy"), ss = byId("edit-sell"), er = byId("edit-error");
-    var name = nm ? nm.value : "";
+    var sv = byId("edit-save");
+    var name = nm ? String(nm.value || "").replace(/^\s+|\s+$/g, "") : "";
     var buy = PriceValidator.toNumber(bb ? bb.value : "");
     var sell = PriceValidator.toNumber(ss ? ss.value : "");
     if (!name || name.length > 60) { if (er) { er.innerHTML = "Ürün adı geçersiz (1-60 karakter)."; } return; }
     if (!isFinite(buy) || buy <= 0 || buy >= 1000) { if (er) { er.innerHTML = "Alış çarpanı geçersiz (0-1000 arası)."; } return; }
     if (!isFinite(sell) || sell <= 0 || sell >= 1000) { if (er) { er.innerHTML = "Satış çarpanı geçersiz (0-1000 arası)."; } return; }
+    if (!state.me) {
+      if (er) { er.innerHTML = "Oturum hazırlanıyor, 1 saniye sonra tekrar deneyin."; }
+      return;
+    }
     var patch = { name: name, buyMultiplier: buy, sellMultiplier: sell, updatedAt: Date.now() };
     var pid = editingPid;
+    if (er) { er.innerHTML = ""; }
+    if (sv) { sv.disabled = true; sv.innerHTML = "KAYDEDİLİYOR..."; }
     AppDb.update("products/" + pid, patch, function (err) {
+      if (sv) { sv.disabled = false; sv.innerHTML = "KAYDET"; }
       if (err) { if (er) { er.innerHTML = "Kaydedilemedi: " + writeErrorMessage(err); } return; }
       if (state.products[pid]) {
         state.products[pid].name = name;
         state.products[pid].buyMultiplier = buy;
         state.products[pid].sellMultiplier = sell;
       }
+      cacheAdminProducts();
       renderProducts(); renderOverview(); renderHasPreview(); renderCurPreviews();
       logOp("urun.duzenle", name);
-      toast("Ürün güncellendi");
+      toast("Ürün güncellendi - ekrana anında yansıdı");
       closeEdit();
     });
   }
@@ -670,6 +833,7 @@
       }
       logOp("urun.ekle", name);
       toast("Ürün eklendi - ekranda görünüyor");
+      cacheAdminProducts();
       renderProducts(); renderOverview(); renderHasPreview();
     }, function () {
       delete state.products[tempId];
@@ -1688,35 +1852,75 @@
     if (btnFetch) { btnFetch.onclick = triggerDataCenterFetchNow; }
   }
 
-  /* ---------- MENU ---------- */
+  /* ---------- MENU & HIZLI GECIS ---------- */
+  function openSection(secId) {
+    if (!secId) { return; }
+    var secs = document.getElementsByClassName("section");
+    var items = document.getElementsByClassName("menu-item");
+    var j;
+    for (j = 0; j < secs.length; j++) { secs[j].style.display = "none"; }
+    var sec = byId(secId);
+    if (sec) { sec.style.display = "block"; }
+    for (j = 0; j < items.length; j++) {
+      items[j].className = (items[j].getAttribute("data-section") === secId)
+        ? "menu-item active" : "menu-item";
+    }
+    if (secId === "sec-themes") { try { renderThemesSection(); } catch (e) {} }
+    if (secId === "sec-datacenter") { try { syncDataCenterUi(false); } catch (e) {} }
+    if (secId === "sec-conn") { try { renderConn(); } catch (e) {} }
+    if (secId === "sec-users") { try { renderAccountInfo(); } catch (e) {} }
+    if (secId === "sec-ads" && !adsLoaded) { try { loadAdsOnce(); } catch (e) {} }
+    if (secId === "sec-branding" && !brandingLoaded) { try { loadBrandingOnce(); } catch (e) {} }
+    if (secId === "sec-logs") { try { ensureLogsLoaded(); } catch (e) {} }
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
   function setupMenu() {
     var items = document.getElementsByClassName("menu-item");
     var i;
     for (i = 0; i < items.length; i++) {
       items[i].onclick = function () {
-        var secId = this.getAttribute("data-section");
-        if (!secId) { return; }
-        var secs = document.getElementsByClassName("section");
-        var j;
-        for (j = 0; j < secs.length; j++) { secs[j].style.display = "none"; }
-        var sec = byId(secId);
-        if (sec) { sec.style.display = "block"; }
-        for (j = 0; j < items.length; j++) { items[j].className = "menu-item"; }
-        this.className = "menu-item active";
-        if (secId === "sec-themes") { try { renderThemesSection(); } catch (e) {} }
-        if (secId === "sec-datacenter") { try { syncDataCenterUi(false); } catch (e) {} }
-        if (secId === "sec-conn") { try { renderConn(); } catch (e) {} }
-        if (secId === "sec-users") { try { renderAccountInfo(); } catch (e) {} }
+        openSection(this.getAttribute("data-section"));
+      };
+    }
+    var jumps = document.getElementsByClassName("quick-btn");
+    for (i = 0; i < jumps.length; i++) {
+      jumps[i].onclick = function () {
+        openSection(this.getAttribute("data-jump"));
+      };
+    }
+  }
+
+  function bindEditModalEvents() {
+    var eSave = byId("edit-save"), eCancel = byId("edit-cancel"), eModal = byId("edit-modal");
+    if (eSave) { eSave.onclick = saveEdit; }
+    if (eCancel) { eCancel.onclick = closeEdit; }
+    if (eModal) { eModal.onclick = function (ev) { if (ev && ev.target === eModal) { closeEdit(); } }; }
+    var editInputs = ["edit-name", "edit-buy", "edit-sell"];
+    var idx, el;
+    for (idx = 0; idx < editInputs.length; idx++) {
+      el = byId(editInputs[idx]);
+      if (!el) { continue; }
+      el.oninput = renderEditPreview;
+      el.onkeydown = function (ev) {
+        if (ev && (ev.keyCode === 13 || ev.key === "Enter")) {
+          try { ev.preventDefault(); } catch (e) {}
+          saveEdit();
+        } else if (ev && (ev.keyCode === 27 || ev.key === "Escape")) {
+          closeEdit();
+        }
       };
     }
   }
 
   /* ---------- MAIN ---------- */
   function main() {
+    try { setupMenu(); } catch (e) {}
+    try { bindEditModalEvents(); } catch (e) {}
+    renderAdminFromCache();
     requireAuth(function () {
       initAdminFallbackManager();
-      try { setupMenu(); } catch (e) {}
-      try { subscribeAll(); } catch (e) { toast("Abonelık hatası: " + e.message); }
+      try { subscribeAll(); } catch (e) { toast("Abonelik hatası: " + e.message); }
 
       /* Fallback manager: Cloud Run fiyatı taze ise Harem bağlantısı AÇILMAZ.
        * Yalnızca bulut fiyatı bayatlarsa kontrollü olarak başlar. */
@@ -1741,10 +1945,6 @@
         AppDb.logout(function () { window.location.href = "login.html"; });
       };
       byId("btn-add-product").onclick = addProduct;
-      var eSave = byId("edit-save"), eCancel = byId("edit-cancel"), eModal = byId("edit-modal");
-      if (eSave) { eSave.onclick = saveEdit; }
-      if (eCancel) { eCancel.onclick = closeEdit; }
-      if (eModal) { eModal.onclick = function (ev) { if (ev && ev.target === eModal) { closeEdit(); } }; }
       byId("btn-add-ad").onclick = addAd;
       byId("btn-save-tvview").onclick = saveTvView;
       byId("btn-save-branding").onclick = saveBranding;

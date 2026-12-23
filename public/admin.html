@@ -42,6 +42,13 @@
 
     <div class="section" id="sec-overview">
       <h2>Genel Bak&#305;&#351;</h2>
+      <div class="quick-nav">
+        <button type="button" class="quick-btn" data-jump="sec-products">&#9776; &#220;r&#252;n D&#252;zenle</button>
+        <button type="button" class="quick-btn" data-jump="sec-has">&#9878; HAS Referans / +/- TL</button>
+        <button type="button" class="quick-btn" data-jump="sec-currency">&#36; D&#246;viz Ayarlar&#305;</button>
+        <button type="button" class="quick-btn" data-jump="sec-datacenter">&#9881; Veri Merkezi</button>
+        <button type="button" class="quick-btn" data-jump="sec-tvview">&#9998; &#304;leti&#351;im &amp; IBAN</button>
+      </div>
       <div id="ov-cards" class="cards"></div>
     </div>
 
@@ -63,8 +70,8 @@
       <h2>&#220;r&#252;n Y&#246;netimi</h2>
       <div class="panel">
         <input type="text" id="np-name" placeholder="&#220;r&#252;n ad&#305;">
-        <input type="text" id="np-buy" placeholder="Al&#305;&#351; &#231;arpan&#305; (örn. 6,36)">
-        <input type="text" id="np-sell" placeholder="Sat&#305;&#351; &#231;arpan&#305; (örn. 6,50)">
+        <input type="text" id="np-buy" inputmode="decimal" placeholder="Al&#305;&#351; &#231;arpan&#305; (örn. 6,36)">
+        <input type="text" id="np-sell" inputmode="decimal" placeholder="Sat&#305;&#351; &#231;arpan&#305; (örn. 6,50)">
         <input type="text" id="np-img" placeholder="G&#246;rsel URL (isteğe bağlı)">
         <button class="btn" id="btn-add-product">&#220;R&#220;N EKLE</button>
       </div>
@@ -343,9 +350,10 @@
     <label>&#220;r&#252;n ad&#305;</label>
     <input type="text" id="edit-name" maxlength="60">
     <label>Al&#305;&#351; &#231;arpan&#305;</label>
-    <input type="text" id="edit-buy">
+    <input type="text" id="edit-buy" inputmode="decimal" placeholder="örn. 0,907">
     <label>Sat&#305;&#351; &#231;arpan&#305;</label>
-    <input type="text" id="edit-sell">
+    <input type="text" id="edit-sell" inputmode="decimal" placeholder="örn. 0,927">
+    <div id="edit-live-preview" class="preview-box" style="margin-top:12px"></div>
     <div id="edit-error" class="modal-error"></div>
     <div class="modal-actions">
       <button class="btn" id="edit-save" type="button">KAYDET</button>
