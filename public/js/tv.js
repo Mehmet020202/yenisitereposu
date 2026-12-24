@@ -526,10 +526,12 @@
       if (brand && v && v.name) { setText("tv-brand-name", v.name); }
       renderTheme2();
     }
+    var lastSyncAt = Date.now();
     function applySettings(v, fromSse, err) {
       if (err) { return; }
       if (!v && hasKeys(state.settings)) { return; }
       if (fromSse) { sseSettingsGot = true; }
+      lastSyncAt = Date.now();
       state.settings = v || {};
       if (hasKeys(state.settings)) {
         try { if (AppDb.safeSet) { AppDb.safeSet("altug_settings_cache", JSON.stringify(state.settings)); } } catch (e) {}
@@ -559,6 +561,7 @@
       if (err) { return; }
       if (!v && hasKeys(state.products)) { return; }
       if (fromSse) { sseProductsGot = true; }
+      lastSyncAt = Date.now();
       state.products = v || {};
       if (hasKeys(state.products)) {
         try { if (AppDb.safeSet) { AppDb.safeSet("altug_products_cache", JSON.stringify(state.products)); } } catch (e) {}
@@ -598,13 +601,25 @@
         AppDb.once("settings", function (v, err) { if (!err && hasKeys(v)) { applySettings(v, false, err); } });
       }
     }, 2500);
+    function onAppResume() {
+      try {
+        if (fallbackMgr && fallbackMgr.resume) { fallbackMgr.resume(); }
+        var now = Date.now();
+        if (!hasKeys(state.products) || (now - lastSyncAt > 60000)) {
+          lastSyncAt = now;
+          AppDb.once("products", function (v, err) { if (!err && hasKeys(v)) { applyProducts(v, false, err); } });
+          AppDb.once("settings", function (v, err) { if (!err && hasKeys(v)) { applySettings(v, false, err); } });
+        }
+      } catch (e) {}
+    }
     try {
       if (typeof document !== "undefined" && document.addEventListener) {
         document.addEventListener("visibilitychange", function () {
-          if (!document.hidden && !hasKeys(state.products)) {
-            AppDb.once("products", function (v, err) { if (!err && hasKeys(v)) { applyProducts(v, false, err); } });
-          }
+          if (!document.hidden) { onAppResume(); }
         });
+      }
+      if (typeof window !== "undefined" && window.addEventListener) {
+        window.addEventListener("pageshow", function () { onAppResume(); });
       }
     } catch (e) {}
 
@@ -752,6 +767,13 @@
     try {
       if (fallbackMgr) {
         fallbackMgr.startCheckLoop();
+        setTimeout(function () {
+          try {
+            if (fallbackMgr && !fallbackMgr.isCloudFresh()) {
+              fallbackMgr.maybeStartFallback(Date.now());
+            }
+          } catch (e) {}
+        }, 1200);
       }
     } catch (e) {}
     /* Sekme/sayfa kapanırken bağlantıları temizle */
@@ -761,7 +783,7 @@
           if (fallbackMgr) { fallbackMgr.destroy(); }
         });
         window.addEventListener("pagehide", function () {
-          if (fallbackMgr) { fallbackMgr.destroy(); }
+          if (fallbackMgr && fallbackMgr.pause) { fallbackMgr.pause(); }
         });
       }
     } catch (e) {}

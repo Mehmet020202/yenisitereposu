@@ -348,7 +348,15 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function (err) {
+    navigator.serviceWorker.register("sw.js").then(function (reg) {
+      var lastSwCheck = Date.now();
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && Date.now() - lastSwCheck > 900000) {
+          lastSwCheck = Date.now();
+          if (reg && reg.update) { reg.update(); }
+        }
+      });
+    }).catch(function (err) {
       if (window.console && console.warn) { console.warn("Service Worker kaydedilemedi:", err); }
     });
   });

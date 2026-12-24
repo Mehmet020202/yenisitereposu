@@ -390,8 +390,12 @@ var FallbackManager = (function () {
     var retryTimer = null;
     var retryDelayMs = 2000;
     var lastEventTime = 0;
+    var lastReceivedAt = 0;
+    var lastConnectAt = 0;
     var lastError = "";
     var onVisibilityChange = null;
+    var onPageShow = null;
+    var onOnline = null;
     var isDestroyed = false;
 
     /* Lider Sekme Kontrolü (aynı tarayıcıda çoklu sekme açıldığında gereksiz soketleri önler) */
@@ -589,6 +593,7 @@ var FallbackManager = (function () {
       merged.provider = normalizeDataCenter(providerId || activeProvider);
 
       currentMarket = merged;
+      lastReceivedAt = now;
       activeSource = "browser-fallback";
       lastError = "";
       consecutiveErrors = 0;
@@ -770,6 +775,21 @@ var FallbackManager = (function () {
             if (onsFields.onsSell) { patch.onsSell = onsFields.onsSell; }
             if (patch.onsBuy || patch.onsSell) {
               commitNormalizedPrices(patch, null, 0, "altin_app");
+            }
+          });
+        }
+        var hasFresh = currentMarket && isFiniteNum(currentMarket.updatedAt) &&
+          (nowTs - currentMarket.updatedAt < staleLimitMs) &&
+          isFiniteNum(currentMarket.hasBuy) && currentMarket.hasBuy > 0;
+        if (!hasFresh && typeof XMLHttpRequest !== "undefined") {
+          httpGetText("https://canlidoviz.com/altin-fiyatlari/kapali-carsi/has-altin", function (err, html) {
+            if (isDestroyed || activeProvider !== "altin_app" || err || !html) { return; }
+            var hasFields = parseCanlidovizHasHtml(html);
+            var hasPatch = {};
+            if (hasFields.hasBuy) { hasPatch.hasBuy = hasFields.hasBuy; }
+            if (hasFields.hasSell) { hasPatch.hasSell = hasFields.hasSell; }
+            if (hasPatch.hasBuy || hasPatch.hasSell) {
+              commitNormalizedPrices(hasPatch, null, 0, "altin_app");
             }
           });
         }
@@ -1037,6 +1057,7 @@ var FallbackManager = (function () {
 
       claimLeadership(now);
       socketState = "connecting";
+      lastConnectAt = now;
       onStatus({ source: activeSource, socket: socketState, provider: activeProvider });
 
       try {
@@ -1170,16 +1191,48 @@ var FallbackManager = (function () {
           stopFallback("cloud-fresh");
         }
         activeSource = "cloud";
+      } else if (
+        socket && socketState === "connected" && activeProvider !== "canlidoviz" &&
+        lastReceivedAt > 0 && (now - lastReceivedAt > 90000) &&
+        (typeof document === "undefined" || !document.hidden)
+      ) {
+        stopFallback("silent-socket");
+        maybeStartFallback(now, true);
       } else {
         maybeStartFallback(now);
       }
     }
 
+    function pause() {
+      if (checkTimer) {
+        clearInterval(checkTimer);
+        checkTimer = null;
+      }
+      stopFallback("pagehide");
+    }
+
+    function resume() {
+      if (isDestroyed) { return; }
+      startCheckLoop();
+      var now = Date.now();
+      if (isCloudFreshForSelection(currentMarket, now, staleLimitMs, selectedDataCenter)) {
+        activeSource = "cloud";
+        return;
+      }
+      if (socketState === "connecting" && (now - lastConnectAt < 15000)) {
+        return;
+      }
+      if ((!socket && !httpPollTimer) || lastReceivedAt === 0 || (now - lastReceivedAt > 25000)) {
+        triggerFetchNow();
+      }
+    }
+
     function startCheckLoop() {
-      if (checkTimer) { return; }
-      checkTimer = setInterval(function () {
-        try { checkFreshness(); } catch (e) {}
-      }, checkIntervalMs);
+      if (!checkTimer) {
+        checkTimer = setInterval(function () {
+          try { checkFreshness(); } catch (e) {}
+        }, checkIntervalMs);
+      }
       if (!onVisibilityChange && typeof document !== "undefined" && document.addEventListener) {
         onVisibilityChange = function () {
           try {
@@ -1187,11 +1240,23 @@ var FallbackManager = (function () {
             if (document.hidden) {
               releaseLeadership();
             } else {
-              checkFreshness();
+              resume();
             }
           } catch (e) {}
         };
         document.addEventListener("visibilitychange", onVisibilityChange);
+      }
+      if (!onPageShow && typeof window !== "undefined" && window.addEventListener) {
+        onPageShow = function () {
+          try { resume(); } catch (e) {}
+        };
+        window.addEventListener("pageshow", onPageShow);
+      }
+      if (!onOnline && typeof window !== "undefined" && window.addEventListener) {
+        onOnline = function () {
+          try { resume(); } catch (e) {}
+        };
+        window.addEventListener("online", onOnline);
       }
     }
 
@@ -1204,6 +1269,14 @@ var FallbackManager = (function () {
       if (onVisibilityChange && typeof document !== "undefined" && document.removeEventListener) {
         try { document.removeEventListener("visibilitychange", onVisibilityChange); } catch (e) {}
         onVisibilityChange = null;
+      }
+      if (onPageShow && typeof window !== "undefined" && window.removeEventListener) {
+        try { window.removeEventListener("pageshow", onPageShow); } catch (e) {}
+        onPageShow = null;
+      }
+      if (onOnline && typeof window !== "undefined" && window.removeEventListener) {
+        try { window.removeEventListener("online", onOnline); } catch (e) {}
+        onOnline = null;
       }
       stopFallback("destroyed");
     }
@@ -1227,6 +1300,8 @@ var FallbackManager = (function () {
       stopFallback: stopFallback,
       checkFreshness: checkFreshness,
       startCheckLoop: startCheckLoop,
+      pause: pause,
+      resume: resume,
       destroy: destroy,
       /* Test ve simülasyon amaçlı iç fonksiyonlar */
       _handleHaremPayload: handleHaremPayload,

@@ -412,6 +412,45 @@ t("8. Cloud backup-providers.js parseElazigSarrafiyePayload eşliği", () => {
   assert.strictEqual(directJson.onsSell, 3601.2);
 });
 
+t("9. PWA pause/resume döngüsü: pause soketi kapatır, resume yeniden açar ve çift tetiklemeyi önler", () => {
+  socketInstances.length = 0;
+  mockStorage.clear();
+
+  const mgr = FallbackManager.create({
+    role: "tv",
+    dataCenter: "altin_app",
+    staleLimitMs: 180000
+  });
+
+  mgr.maybeStartFallback(Date.now());
+  assert.strictEqual(socketInstances.length, 1);
+  assert.strictEqual(mgr.isSocketActive(), true);
+
+  socketInstances[0].simulateConnect();
+  assert.strictEqual(mgr.getSocketState(), "connected");
+
+  // PWA arka plana/BFCache'e alındığında pause() soketi kapatmalı ama kalıcı olarak yok etmemeli
+  mgr.pause();
+  assert.strictEqual(socketInstances[0].disconnectCalled, true);
+  assert.strictEqual(mgr.isSocketActive(), false);
+  assert.strictEqual(mgr.getSocketState(), "disconnected");
+
+  // PWA tekrar açıldığında resume() hemen yeni soket açmalı
+  mgr.resume();
+  assert.strictEqual(socketInstances.length, 2);
+  assert.strictEqual(mgr.getSocketState(), "connecting");
+
+  // Aynı anda gelen ikinci resume() çağrısı connecting durumundaki soketi kesmemeli
+  mgr.resume();
+  assert.strictEqual(socketInstances.length, 2);
+  assert.strictEqual(socketInstances[1].disconnectCalled, false);
+
+  mgr.destroy();
+  // Kalıcı destroy() sonrası resume() artık yeni soket açmamalı
+  mgr.resume();
+  assert.strictEqual(socketInstances.length, 2);
+});
+
 if (failed > 0) {
   console.error("\nBASARISIZ: " + failed + " test kaldi.");
   process.exit(1);
