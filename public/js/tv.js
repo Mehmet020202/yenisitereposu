@@ -569,21 +569,34 @@
       renderAll();
     }
 
-    /* Hizli ilk yukleme: SSE el sıkışması surerken paralel tek-atislik REST ile
-     * urunler, ayarlar ve fiyatlari ~120ms icinde ekrana getir (SSE gelirse ezmez). */
+    /* Hizli ilk yukleme: t=0'da yalnizca 4 kucuk kritik REST cagrisi (~3.2 KB).
+     * SSE ve ikincil yoklamalar ayri zamanlarda acilarak 6-baglanti limitini tikamaz. */
     AppDb.once("products", function (v, err) { if (!err && !sseProductsGot && v) { applyProducts(v, false, err); } });
     AppDb.once("settings", function (v, err) { if (!err && !sseSettingsGot && v) { applySettings(v, false, err); } });
     AppDb.once("marketPrices", function (v, err) { if (!err && v) { applyMarket(v, false, err); } });
+    AppDb.once("currencyAdjustments", function (v, err) { if (!err && v) { applyAdjustments(v, err); } });
 
     /* Kota tasarrufu: TV sadece 2 SSE acar (settings, products).
      * USD/EUR, reklam ve logo degisiklikleri settings SSE damgalariyla ANINDA gelir;
      * arka plan yoklama araliklari aylik RTDB trafigini %85-90 dusurur. */
-    AppDb.subscribe("settings", function (v, err) { applySettings(v, true, err); }, 10000);
-    AppDb.subscribe("products", function (v, err) { applyProducts(v, true, err); }, 10000);
-    AppDb.poll("marketPrices", function (v, err) { applyMarket(v, false, err); }, 60000);
-    AppDb.poll("currencyAdjustments", applyAdjustments, 60000);
-    AppDb.poll("advertisements", applyAds, 300000);
-    AppDb.poll("branding", applyBranding, 300000);
+    setTimeout(function () {
+      try {
+        AppDb.subscribe("settings", function (v, err) { applySettings(v, true, err); }, 10000);
+        AppDb.subscribe("products", function (v, err) { applyProducts(v, true, err); }, 10000);
+      } catch (e) {}
+    }, 350);
+    setTimeout(function () {
+      try {
+        AppDb.poll("advertisements", applyAds, 300000);
+        AppDb.poll("branding", applyBranding, 300000);
+      } catch (e) {}
+    }, 1800);
+    setInterval(function () {
+      try {
+        AppDb.once("marketPrices", function (v, err) { if (!err && v) { applyMarket(v, false, err); } });
+        AppDb.once("currencyAdjustments", function (v, err) { if (!err && v) { applyAdjustments(v, err); } });
+      } catch (e) {}
+    }, 60000);
 
     /* Bos urun/ayar kurtarma zamanlayicisi: mobil baglanti takilirsa 2.5 sn'de bir dene */
     var rescueTimer = setInterval(function () {
@@ -678,9 +691,13 @@
   function initFallbackManager() {
     if (typeof FallbackManager === "undefined") { return; }
     var cfg = window.APP_CONFIG || {};
+    var rawInitDc = state.settings && state.settings.priceDataCenter;
+    var initDc = (!rawInitDc || rawInitDc === "harem") ? "altin_app" : rawInitDc;
+    var initInterval = (state.settings && state.settings.canlidovizIntervalSec) || 60;
     fallbackMgr = FallbackManager.create({
       role: "tv",
-      dataCenter: "altin_app",
+      dataCenter: initDc,
+      canlidovizIntervalSec: initInterval,
       allowFallback: cfg.allowBrowserFallback !== false,
       staleLimitMs: cfg.staleLimitMs || 180000,
       checkIntervalMs: cfg.fallbackCheckIntervalMs || 10000,
@@ -742,6 +759,9 @@
       return;
     }
 
+    /* Onbellekten hemen ciz -> state.settings hazir olsun ki FallbackManager
+     * dogru veri merkeziyle tek seferde acilsin. */
+    renderFromCache();
     initFallbackManager();
     /* Sag-alt tema butonu: her tiklamada siradaki tema (yalniz bu cihazda). */
     try {
@@ -758,7 +778,6 @@
         window.addEventListener("resize", function () { try { fitProducts(lastProductCount); } catch (e) {} });
       }
     } catch (e) {}
-    renderFromCache();
     /* AppDb.subscribe SSE kullanir, eski tarayiciya REST poll yedegi sunar;
      * Firebase SDK yuklenmemis olsa bile ekran dolar. */
     try { subscribeAll(); } catch (e) {}
@@ -773,7 +792,7 @@
               fallbackMgr.maybeStartFallback(Date.now());
             }
           } catch (e) {}
-        }, 1200);
+        }, 250);
       }
     } catch (e) {}
     /* Sekme/sayfa kapanırken bağlantıları temizle */
@@ -790,7 +809,9 @@
   }
 
   try {
-    if (document.addEventListener) {
+    if (document.readyState !== "loading") {
+      try { main(); } catch (e) {}
+    } else if (document.addEventListener) {
       document.addEventListener("DOMContentLoaded", function () { try { main(); } catch (e) {} });
     } else {
       window.onload = function () { try { main(); } catch (e) {} };

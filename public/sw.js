@@ -14,7 +14,7 @@
  * ===================================================================== */
 "use strict";
 
-var CACHE_NAME = "altug-pwa-v26";
+var CACHE_NAME = "altug-pwa-v27";
 
 /* Goreli yollar: site alt klasorde yayinlansa da (or. /site/) calisir. */
 var SHELL = [
@@ -99,17 +99,19 @@ self.addEventListener("fetch", function (ev) {
     return;
   }
 
-  /* JS/CSS: network-first (eski kod onbellekten servis edilmesin). */
+  /* JS/CSS: stale-while-revalidate (onbellekten aninda ac, arka planda tazele). */
   if (isAppCode(url)) {
     ev.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.ok && res.type === "basic") {
-          var copy = res.clone();
-          caches.open(CACHE_NAME).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () {
-        return caches.match(req);
+      caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(req).then(function (cached) {
+          var networkFetch = fetch(req).then(function (res) {
+            if (res && res.ok && res.type === "basic") {
+              cache.put(req, res.clone());
+            }
+            return res;
+          }).catch(function () { return cached; });
+          return cached || networkFetch;
+        });
       })
     );
     return;
