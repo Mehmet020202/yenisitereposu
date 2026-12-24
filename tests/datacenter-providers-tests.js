@@ -451,6 +451,46 @@ t("9. PWA pause/resume döngüsü: pause soketi kapatır, resume yeniden açar v
   assert.strictEqual(socketInstances.length, 2);
 });
 
+t("10. Çoklu sekme fiyat paylaşımı: lider sekme fiyatı takipçi sekmeye soket açmadan aktarılır", () => {
+  socketInstances.length = 0;
+  mockStorage.clear();
+
+  let followerMarket = null;
+  const leader = FallbackManager.create({
+    role: "admin",
+    dataCenter: "altin_app",
+    staleLimitMs: 180000
+  });
+  const follower = FallbackManager.create({
+    role: "tv",
+    dataCenter: "altin_app",
+    staleLimitMs: 180000,
+    onPrice(m) { followerMarket = m; }
+  });
+
+  // Lider sekme soket açıp bağlanır ve fiyat alır
+  leader.maybeStartFallback(Date.now());
+  assert.strictEqual(socketInstances.length, 1);
+  socketInstances[0].simulateConnect();
+  socketInstances[0].simulateEvent("c", "1186|6110.00|6135.00,1114|51.40|51.78,1194|55.00|55.20");
+
+  // Paylaşılan anahtar localStorage'a yazılmış olmalı
+  const rawShared = mockStorage.getItem("altug_fallback_shared_market");
+  assert.ok(rawShared);
+
+  // Takipçi sekme lider aktif olduğu için 2. soket açmamalı, paylaşılan fiyatı almalı
+  follower.checkFreshness(Date.now());
+  assert.strictEqual(socketInstances.length, 1);
+  assert.ok(followerMarket);
+  assert.strictEqual(followerMarket.hasBuy, 6110);
+  assert.strictEqual(followerMarket.hasSell, 6135);
+  assert.strictEqual(followerMarket.usdBuy, 51.4);
+  assert.strictEqual(followerMarket.eurBuy, 55);
+
+  follower.destroy();
+  leader.destroy();
+});
+
 if (failed > 0) {
   console.error("\nBASARISIZ: " + failed + " test kaldi.");
   process.exit(1);

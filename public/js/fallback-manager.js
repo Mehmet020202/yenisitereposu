@@ -396,11 +396,53 @@ var FallbackManager = (function () {
     var onVisibilityChange = null;
     var onPageShow = null;
     var onOnline = null;
+    var onStorageEvent = null;
     var isDestroyed = false;
 
     /* Lider Sekme Kontrolü (aynı tarayıcıda çoklu sekme açıldığında gereksiz soketleri önler) */
     var LEADER_KEY = "altug_fallback_leader";
+    var SHARED_PRICE_KEY = "altug_fallback_shared_market";
     var LEADER_HEARTBEAT_MS = 12000;
+
+    function publishSharedMarket(merged, now) {
+      try {
+        safeSet(SHARED_PRICE_KEY, JSON.stringify({
+          tab: TAB_ID,
+          provider: merged.provider,
+          at: now,
+          market: merged
+        }));
+      } catch (e) {}
+    }
+
+    function applySharedMarket(raw, now) {
+      if (!raw || isDestroyed) { return false; }
+      var parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { return false; }
+      if (!parsed || parsed.tab === TAB_ID || !parsed.market || typeof parsed.market !== "object") { return false; }
+      var inc = parsed.market;
+      var incProv = normalizeDataCenter(parsed.provider || inc.provider || selectedDataCenter);
+      if (incProv !== selectedDataCenter && currentMarket && normalizeDataCenter(currentMarket.provider || selectedDataCenter) === selectedDataCenter) {
+        return false;
+      }
+      var curTs = currentMarket ? Number(currentMarket.updatedAt || 0) : 0;
+      var incTs = Number(inc.updatedAt || parsed.at || 0);
+      if (currentMarket && incTs <= curTs && normalizeDataCenter(currentMarket.provider || selectedDataCenter) === incProv) {
+        return false;
+      }
+      currentMarket = inc;
+      lastReceivedAt = now;
+      activeSource = "browser-fallback";
+      lastError = "";
+      onPrice(inc, "browser-fallback");
+      onStatus({
+        source: activeSource,
+        socket: socketState,
+        provider: incProv,
+        error: lastError
+      });
+      return true;
+    }
 
     function isLeaderActive(now) {
       var raw = safeGet(LEADER_KEY);
@@ -597,6 +639,7 @@ var FallbackManager = (function () {
       activeSource = "browser-fallback";
       lastError = "";
       consecutiveErrors = 0;
+      publishSharedMarket(merged, now);
 
       onPrice(merged, "browser-fallback");
       onStatus({
@@ -1191,6 +1234,20 @@ var FallbackManager = (function () {
           stopFallback("cloud-fresh");
         }
         activeSource = "cloud";
+      } else if (!socket && !httpPollTimer && isLeaderActive(now)) {
+        var sharedRaw = safeGet(SHARED_PRICE_KEY);
+        var sharedParsed = null;
+        if (sharedRaw) {
+          try { sharedParsed = JSON.parse(sharedRaw); } catch (e) {}
+          applySharedMarket(sharedRaw, now);
+        }
+        var sharedFresh = !!(sharedParsed && isFiniteNum(sharedParsed.at) && (now - sharedParsed.at < 30000));
+        if (sharedFresh) {
+          return;
+        }
+        if (lastReceivedAt === 0 || (now - lastReceivedAt >= 30000)) {
+          maybeStartFallback(now, true);
+        }
       } else if (
         socket && socketState === "connected" && activeProvider !== "canlidoviz" &&
         lastReceivedAt > 0 && (now - lastReceivedAt > 90000) &&
@@ -1258,6 +1315,16 @@ var FallbackManager = (function () {
         };
         window.addEventListener("online", onOnline);
       }
+      if (!onStorageEvent && typeof window !== "undefined" && window.addEventListener) {
+        onStorageEvent = function (ev) {
+          try {
+            if (!isDestroyed && ev && ev.key === SHARED_PRICE_KEY && ev.newValue) {
+              applySharedMarket(ev.newValue, Date.now());
+            }
+          } catch (e) {}
+        };
+        window.addEventListener("storage", onStorageEvent);
+      }
     }
 
     function destroy() {
@@ -1277,6 +1344,10 @@ var FallbackManager = (function () {
       if (onOnline && typeof window !== "undefined" && window.removeEventListener) {
         try { window.removeEventListener("online", onOnline); } catch (e) {}
         onOnline = null;
+      }
+      if (onStorageEvent && typeof window !== "undefined" && window.removeEventListener) {
+        try { window.removeEventListener("storage", onStorageEvent); } catch (e) {}
+        onStorageEvent = null;
       }
       stopFallback("destroyed");
     }

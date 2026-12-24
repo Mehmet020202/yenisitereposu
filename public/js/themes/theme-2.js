@@ -40,6 +40,9 @@ var Theme2 = (function () {
   var tab = "all";
   var query = "";
   var lastSig = "";
+  var lastProdHtml = "";
+  var lastIbanHtml = "";
+  var lastLogoUrl = null;
   var convSig = null;   /* cevirici urun listesi imzasi (yeniden uretme icin) */
   var convSelId = null; /* ceviricide secili urun id'si (renderlar arasi korunur) */
 
@@ -122,6 +125,7 @@ var Theme2 = (function () {
     bound = true;
     if (window.addEventListener) {
       window.addEventListener("resize", function () {
+        lastProdHtml = "";
         if (lastState && isActive()) { renderProducts(lastState); }
       }, false);
     }
@@ -309,8 +313,12 @@ var Theme2 = (function () {
     var logo = byId("t2-logo");
     if (b.name) { setTxt("t2-brand-name", b.name); }
     if (logo) {
-      if (b.logoUrl) { logo.src = b.logoUrl; logo.style.display = "block"; }
-      else { logo.style.display = "none"; logo.removeAttribute("src"); }
+      var nextLogo = b.logoUrl || "";
+      if (nextLogo !== lastLogoUrl) {
+        lastLogoUrl = nextLogo;
+        if (nextLogo) { logo.src = nextLogo; logo.style.display = "block"; }
+        else { logo.style.display = "none"; logo.removeAttribute("src"); }
+      }
     }
   }
 
@@ -440,8 +448,11 @@ var Theme2 = (function () {
         ? "Henüz favori ürün seçmediniz. Satırlardaki yıldıza dokunun."
         : (query ? "Aramaya uygun ürün bulunamadı." : "Ürün listesi bekleniyor...")) + '</div>';
     }
-    body.innerHTML = html;
-    fitRows(shown);
+    if (html !== lastProdHtml) {
+      lastProdHtml = html;
+      body.innerHTML = html;
+      fitRows(shown);
+    }
   }
 
   function fitRows(count) {
@@ -586,7 +597,10 @@ var Theme2 = (function () {
         '</div>';
     }
     if (!any) { html = '<div class="t2-iban-holder">Hen\u00fcz IBAN bilgisi girilmemi\u015f.</div>'; }
-    box.innerHTML = html;
+    if (html !== lastIbanHtml) {
+      lastIbanHtml = html;
+      box.innerHTML = html;
+    }
   }
 
   function parseNum(s) {

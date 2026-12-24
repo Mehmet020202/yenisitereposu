@@ -348,6 +348,14 @@
 <script>
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", function () {
+    var hadController = !!navigator.serviceWorker.controller;
+    var swReloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (hadController && !swReloaded) {
+        swReloaded = true;
+        window.location.reload();
+      }
+    });
     navigator.serviceWorker.register("sw.js").then(function (reg) {
       var lastSwCheck = Date.now();
       document.addEventListener("visibilitychange", function () {
