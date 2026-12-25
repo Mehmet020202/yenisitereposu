@@ -762,6 +762,10 @@
     /* Onbellekten hemen ciz -> state.settings hazir olsun ki FallbackManager
      * dogru veri merkeziyle tek seferde acilsin. */
     renderFromCache();
+    /* Bos onbellekle ilk acilista da Tema 2 butonlari (menu, IBAN, arama, paylas) hemen baglansin. */
+    try {
+      if (window.ThemeManager && ThemeManager.current() === "theme-2") { renderTheme2(); }
+    } catch (e) {}
     initFallbackManager();
     /* Sag-alt tema butonu: her tiklamada siradaki tema (yalniz bu cihazda). */
     try {

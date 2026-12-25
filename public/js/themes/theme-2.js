@@ -190,7 +190,7 @@ var Theme2 = (function () {
     var mb = byId("t2-menu-btn"), dw = byId("t2-drawer"), dc = byId("t2-drawer-close");
     if (mb && dw) { mb.onclick = function () { openDrawer(); }; }
     if (dc) { dc.onclick = function () { dw.style.display = "none"; }; }
-    if (dw) { dw.onclick = function (ev) { if (ev.target === dw) { dw.style.display = "none"; } }; }
+    if (dw) { dw.onclick = function (ev) { ev = ev || window.event; var t = ev ? (ev.target || ev.srcElement) : null; if (t === dw) { dw.style.display = "none"; } }; }
     var dcf = byId("t2-drawer-contact");
     if (dcf) { dcf.onclick = function (ev) { if (ev && ev.preventDefault) { ev.preventDefault(); } dw.style.display = "none"; openSheet("t2-contact-sheet"); }; }
     var dfv = byId("t2-drawer-fav");
@@ -209,13 +209,13 @@ var Theme2 = (function () {
     /* Iletisim paneli kapatma */
     var cc = byId("t2-contact-close"), cs = byId("t2-contact-sheet");
     if (cc) { cc.onclick = function () { cs.style.display = "none"; }; }
-    if (cs) { cs.onclick = function (ev) { if (ev.target === cs) { cs.style.display = "none"; } }; }
+    if (cs) { cs.onclick = function (ev) { ev = ev || window.event; var t = ev ? (ev.target || ev.srcElement) : null; if (t === cs) { cs.style.display = "none"; } }; }
 
     /* IBAN paneli: pill acilir, disari/KAPAT kapanir; satira basilince kopyala */
     var ib = byId("t2-iban-btn"), is = byId("t2-iban-sheet"), ic = byId("t2-iban-close");
     if (ib && is) { ib.onclick = function () { is.style.display = "block"; }; }
     if (ic && is) { ic.onclick = function () { is.style.display = "none"; }; }
-    if (is) { is.onclick = function (ev) { if (ev.target === is) { is.style.display = "none"; } }; }
+    if (is) { is.onclick = function (ev) { ev = ev || window.event; var t = ev ? (ev.target || ev.srcElement) : null; if (t === is) { is.style.display = "none"; } }; }
     var il = byId("t2-iban-list");
     if (il) {
       il.onclick = function (ev) {
@@ -239,7 +239,7 @@ var Theme2 = (function () {
     /* Mobilde alt nav butonuyla acilan cevirici modalini KAPAT */
     var ccl = byId("t2-conv-close"), cvsb = byId("t2-sidebar");
     if (ccl) { ccl.onclick = closeConverter; }
-    if (cvsb) { cvsb.onclick = function (ev) { if (ev.target === cvsb) { closeConverter(); } }; }
+    if (cvsb) { cvsb.onclick = function (ev) { ev = ev || window.event; var t = ev ? (ev.target || ev.srcElement) : null; if (t === cvsb) { closeConverter(); } }; }
   }
 
   function openSheet(id) { var el = byId(id); if (el) { el.style.display = "block"; } }

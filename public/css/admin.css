@@ -706,9 +706,10 @@ html, body {
   letter-spacing: 1px;
 }
 .theme-card-desc { clear: both; color: #667; font-size: 12px; margin: 6px 0 10px; line-height: 1.5; }
-.theme-card-actions { white-space: nowrap; }
-.theme-publish-btn { font-weight: bold; }
-.theme-publish-btn:disabled { opacity: 0.55; cursor: default; }
+.theme-card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-publish-btn { font-weight: bold; padding: 8px 14px; background: #1e4228; color: #f6e7be; border-color: #1e4228; }
+.theme-publish-btn:hover { background: #295836; border-color: #295836; }
+.theme-publish-btn:disabled { opacity: 0.55; cursor: default; background: #d8dce8; color: #4a5160; border-color: #c5cbd8; }
 #theme-revert-wrap { margin: 6px 0 18px; }
 #theme-preview-wrap {
   clear: both;

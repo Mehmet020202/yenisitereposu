@@ -304,6 +304,7 @@
     <div class="section" id="sec-themes" style="display:none">
       <h2>Kullan&#305;c&#305; Ekran&#305; Tasar&#305;m Y&#246;netimi</h2>
       <p class="muted">Kullan&#305;c&#305; ekran&#305; tasar&#305;m&#305;n&#305; se&#231;in. &#214;nce &#246;nizleyin; <b>UYGULA VE YAYINLA</b> se&#231;ilene kadar yay&#305;nlanan tasar&#305;m de&#287;i&#351;mez. Yay&#305;nlanan tasar&#305;m TV, telefon ve bilgisayarlarda sayfa yenilemeden an&#305;nda ge&#231;erli olur.</p>
+      <div id="theme-publish-status" class="preview-box" style="display:none;margin-bottom:12px"></div>
       <div id="theme-cards" class="theme-cards"></div>
       <div id="theme-revert-wrap" style="display:none">
         <button class="btn btn-outline" id="btn-theme-revert" type="button">&#8592; ESK&#304; TASARIMA D&#214;N</button>
@@ -358,6 +359,17 @@
     <div class="modal-actions">
       <button class="btn" id="edit-save" type="button">KAYDET</button>
       <button class="btn btn-ghost" id="edit-cancel" type="button">VAZGE&#199;</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-title" id="confirm-title">Onay</div>
+    <p id="confirm-msg" style="margin:8px 0 14px;line-height:1.5;color:#2c3528"></p>
+    <div class="modal-actions">
+      <button class="btn btn-danger" id="confirm-ok" type="button">ONAYLA</button>
+      <button class="btn btn-ghost" id="confirm-cancel" type="button">VAZGE&#199;</button>
     </div>
   </div>
 </div>

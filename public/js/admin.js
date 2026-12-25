@@ -657,11 +657,12 @@
   }
 
   function handleProductButtons(ev) {
-    var el = ev.target;
+    ev = ev || window.event;
+    var el = ev ? (ev.target || ev.srcElement) : null;
     while (el && el !== this && !(el.getAttribute && el.getAttribute("data-act"))) {
       el = el.parentNode;
     }
-    if (!el || el === this) { return; }
+    if (!el || el === this || el.disabled) { return; }
     var act = el.getAttribute("data-act");
     var pid = el.getAttribute("data-pid");
     var p = state.products[pid];
@@ -678,6 +679,7 @@
         p.archived = false;
         p.active = true;
         p.tvVisible = true;
+        cacheAdminProducts();
         renderProducts(); renderOverview(); renderHasPreview();
         logOp("urun.yayinla", p.name);
         toast("Ürün kullanıcı ekranında gösteriliyor");
@@ -686,19 +688,27 @@
       var nv = p.tvVisible === false ? true : false;
       dbWrite("update", "products/" + pid, { tvVisible: nv }, "TV'de goster/gizle", function () {
         p.tvVisible = nv;
+        cacheAdminProducts();
         renderProducts(); renderOverview();
         logOp("urun.tv", p.name + " -> tvVisible=" + nv);
       });
     } else if (act === "delete") {
-      if (window.confirm("'" + p.name + "' silinsin mi? Bu işlem geri alınamaz!")) {
-        AppDb.remove("products/" + pid, function (err) {
-          if (err) { toast("Silinemedi: " + writeErrorMessage(err)); return; }
-          if (state.products.hasOwnProperty(pid)) { delete state.products[pid]; } else { state.products[pid] = null; }
-          renderProducts(); renderOverview(); renderHasPreview();
-          logOp("urun.sil", p.name);
-          toast("Ürün silindi");
-        });
-      }
+      openConfirmModal(
+        "\u00dcr\u00fcn\u00fc Sil",
+        "'" + p.name + "' silinsin mi? Bu i\u015flem geri al\u0131namaz!",
+        "EVET, S\u0130L",
+        true,
+        function () {
+          AppDb.remove("products/" + pid, function (err) {
+            if (err) { toast("Silinemedi: " + writeErrorMessage(err)); return; }
+            if (state.products.hasOwnProperty(pid)) { delete state.products[pid]; } else { state.products[pid] = null; }
+            cacheAdminProducts();
+            renderProducts(); renderOverview(); renderHasPreview();
+            logOp("urun.sil", p.name);
+            toast("Ürün silindi");
+          });
+        }
+      );
     } else if (act === "up" || act === "down") {
       moveProduct(pid, act === "up" ? -1 : 1);
     }
@@ -765,6 +775,7 @@
     for (i = 0; i < list.length; i++) {
       if (list[i].order !== (i + 1)) { list[i].order = i + 1; changed.push(list[i]); }
     }
+    cacheAdminProducts();
     renderProducts();  /* iyimser: aninda goster (5sn poll beklenmez) */
     var j, writes = [];
     for (j = 0; j < changed.length; j++) {
@@ -974,6 +985,7 @@
     var offEl = byId("has-offset-amount");
     if (offEl) { offEl.value = val === 0 ? "0" : String(Math.abs(val)).replace(".", ","); }
 
+    if (!state.settings) { state.settings = {}; }
     state.settings.hasPriceOffset = val;
     renderHasPreview();
     renderMarket();
@@ -981,7 +993,9 @@
 
     dbWrite("update", "settings", { hasPriceOffset: val }, "HAS fiyat farki", function () {
       hasOffsetDirty = false;
+      if (!state.settings) { state.settings = {}; }
       state.settings.hasPriceOffset = val;
+      cacheAdminSettings();
       setHasOffsetStatus("Kaydedildi ✓", false);
       renderHasPreview();
       renderMarket();
@@ -1004,6 +1018,11 @@
 
   function setGoldReference(ref) {
     dbWrite("update", "settings", { goldReference: ref }, "HAS referansi", function () {
+      if (!state.settings) { state.settings = {}; }
+      state.settings.goldReference = ref;
+      cacheAdminSettings();
+      renderHasPreview();
+      renderProducts();
       logOp("has.referans", ref);
       toast("Ortak HAS referansı değişti - tüm ürünler yeniden hesaplandı");
     });
@@ -1070,6 +1089,7 @@
     var usdMode = byId("usd-mode") ? byId("usd-mode").value : "both";
 
     if (!state.adjustments) { state.adjustments = {}; }
+    if (!state.settings) { state.settings = {}; }
     state.adjustments.usdBuyAdjustment = buy;
     state.adjustments.usdSellAdjustment = sel;
     state.settings.showUsd = showUsd;
@@ -1087,6 +1107,8 @@
       }]
     ], function () {
       usdDirty = false;
+      cacheAdminAdj();
+      cacheAdminSettings();
       syncAdjustUi(true);
       setCurStatus("usd-save-status", "Kaydedildi ✓", false);
       logOp("usd.ayar", buy + "/" + sel);
@@ -1119,6 +1141,7 @@
     var eurMode = byId("eur-mode") ? byId("eur-mode").value : "both";
 
     if (!state.adjustments) { state.adjustments = {}; }
+    if (!state.settings) { state.settings = {}; }
     state.adjustments.eurBuyAdjustment = buy;
     state.adjustments.eurSellAdjustment = sel;
     state.settings.showEur = showEur;
@@ -1136,6 +1159,8 @@
       }]
     ], function () {
       eurDirty = false;
+      cacheAdminAdj();
+      cacheAdminSettings();
       syncAdjustUi(true);
       setCurStatus("eur-save-status", "Kaydedildi ✓", false);
       logOp("eur.ayar", buy + "/" + sel);
@@ -1294,8 +1319,10 @@
     };
     dbWrite("update", "settings", payload, "Görünüm ve iletişim", function () {
       tvViewDirty = false;
+      if (!state.settings) { state.settings = {}; }
       var k;
       for (k in payload) { if (payload.hasOwnProperty(k)) { state.settings[k] = payload[k]; } }
+      cacheAdminSettings();
       logOp("tv.gorunum", payload.goldDisplayMode);
       toast("Görünüm ve iletişim ayarları kaydedildi - ekrana anında yansıdı");
     });
@@ -1317,17 +1344,18 @@
         "<td>" + (a.durationSec || 10) + " sn</td>" +
         "<td>" + (a.active === false ? "PASIF" : "AKTIF") + "</td>" +
         "<td>" +
-        "<button class='btn-x' data-aid='" + escapeHtml(id) + "' data-aact='toggle'>" +
+        "<button type='button' class='btn-x' data-aid='" + escapeHtml(id) + "' data-aact='toggle'>" +
         (a.active === false ? "AKTİF YAP" : "PASİF YAP") + "</button> " +
-        "<button class='btn-x btn-danger' data-aid='" + escapeHtml(id) + "' data-aact='del'>SIL</button>" +
+        "<button type='button' class='btn-x btn-danger' data-aid='" + escapeHtml(id) + "' data-aact='del'>SIL</button>" +
         "</td></tr>";
     }
     tbl.innerHTML = html + (String(html).indexOf("data-aid") === -1 ?
       "<tr><td colspan='5' class='muted'>Reklam yok - TV varsayilan tasarimi gosterir.</td></tr>" : "");
     tbl.onclick = function (ev) {
-      var el = ev.target;
+      ev = ev || window.event;
+      var el = ev ? (ev.target || ev.srcElement) : null;
       while (el && el !== this && !(el.getAttribute && el.getAttribute("data-aact"))) { el = el.parentNode; }
-      if (!el || el === this) { return; }
+      if (!el || el === this || el.disabled) { return; }
       var aid = el.getAttribute("data-aid");
       var act = el.getAttribute("data-aact");
       var adRec = state.ads[aid] || {};
@@ -1340,24 +1368,31 @@
           logOp("reklam.durum", adTitle);
         });
       } else if (act === "del") {
-        if (window.confirm("Reklam silinsin mi?")) {
-          dbWrite("remove", "advertisements/" + aid, null, "Reklam silme", function () {
-            delete state.ads[aid]; renderAds(); renderOverview();
-            try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
-            logOp("reklam.sil", adTitle);
-          });
-        }
+        openConfirmModal(
+          "Reklam\u0131 Sil",
+          "'" + adTitle + "' reklam\u0131 silinsin mi?",
+          "EVET, S\u0130L",
+          true,
+          function () {
+            dbWrite("remove", "advertisements/" + aid, null, "Reklam silme", function () {
+              delete state.ads[aid]; renderAds(); renderOverview();
+              try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
+              logOp("reklam.sil", adTitle);
+            });
+          }
+        );
       }
     };
   }
 
   function addAd() {
-    var title = byId("ad-title").value;
-    var desc = byId("ad-desc").value;
-    var img = byId("ad-img").value;
-    var dur = PriceValidator.toNumber(byId("ad-dur").value);
+    var titleEl = byId("ad-title"), descEl = byId("ad-desc"), imgEl = byId("ad-img"), durEl = byId("ad-dur");
+    var title = titleEl ? titleEl.value : "";
+    var desc = descEl ? descEl.value : "";
+    var img = imgEl ? imgEl.value : "";
+    var dur = PriceValidator.toNumber(durEl ? durEl.value : "");
     if (!title && !img) { toast("Başlık veya görsel gerekli"); return; }
-    dbWrite("push", "advertisements", {
+    var adRec = {
       title: title,
       description: desc,
       imageUrl: img,
@@ -1365,12 +1400,23 @@
       active: true,
       order: nextOrder(state.ads),
       createdAt: Date.now()
-    }, "Reklam ekleme", function () {
+    };
+    dbWrite("push", "advertisements", adRec, "Reklam ekleme", function (res) {
+      if (!state.ads) { state.ads = {}; }
+      if (res && res.name) {
+        state.ads[res.name] = adRec;
+        renderAds(); renderOverview();
+      } else {
+        loadAdsOnce();
+      }
       try { AppDb.update("settings", { adsUpdatedAt: Date.now() }); } catch (e) {}
       logOp("reklam.ekle", title);
       toast("Reklam eklendi");
-      byId("ad-title").value = ""; byId("ad-desc").value = "";
-      byId("ad-img").value = ""; byId("ad-dur").value = "";
+      if (titleEl) { titleEl.value = ""; }
+      if (descEl) { descEl.value = ""; }
+      if (imgEl) { imgEl.value = ""; }
+      if (durEl) { durEl.value = ""; }
+      uploadStatus("ad-upload-status", "");
     });
   }
 
@@ -1382,13 +1428,20 @@
     if (l && document.activeElement !== l) { l.value = state.branding.logoUrl || ""; }
   }
   function saveBranding() {
+    var nEl = byId("brand-name-input"), lEl = byId("brand-logo-input");
+    var nextName = nEl ? nEl.value : "";
+    var nextLogo = lEl ? lEl.value : "";
     dbWrite("update", "branding", {
-      name: byId("brand-name-input").value,
-      logoUrl: byId("brand-logo-input").value
+      name: nextName,
+      logoUrl: nextLogo
     }, "Marka ayarlari", function () {
+      if (!state.branding) { state.branding = {}; }
+      state.branding.name = nextName;
+      state.branding.logoUrl = nextLogo;
       try { AppDb.update("settings", { brandingUpdatedAt: Date.now() }); } catch (e) {}
-      logOp("marka.ayar", byId("brand-name-input").value);
+      logOp("marka.ayar", nextName);
       toast("Marka ayarları kaydedildi");
+      uploadStatus("logo-upload-status", "");
     });
   }
 
@@ -1456,31 +1509,38 @@
       if (state.products.hasOwnProperty(k) && state.products[k]) { hasProducts = true; break; }
     }
     if (hasProducts) { toast("Urunler zaten var - onyukleme atlandi"); return; }
-    if (!window.confirm("Baslangic urunleri eklensin mi?")) { return; }
-    var i, writes = [], now = Date.now();
-    /* Her urun tek tek set ile yazilir (sirali ve guvenli) */
-    for (i = 0; i < INITIAL_PRODUCTS.length; i++) {
-      writes.push(["set", "products/seed" + (i + 1 < 10 ? "0" + (i + 1) : (i + 1)), {
-        name: INITIAL_PRODUCTS[i][0],
-        buyMultiplier: INITIAL_PRODUCTS[i][1],
-        sellMultiplier: INITIAL_PRODUCTS[i][2],
-        active: true, tvVisible: true, archived: false,
-        order: i + 1, createdAt: now, updatedAt: now
-      }]);
-    }
-    writes.push(["update", "settings", {
-      goldReference: "has_buy",
-      goldDisplayMode: "both",
-      currencyDisplayMode: "both",
-      usdShowMode: "both",
-      eurShowMode: "both",
-      showUsd: true,
-      showEur: true
-    }]);
-    dbWriteMany("Baslangic verileri", writes, function () {
-      logOp("kurulum.onyukleme", INITIAL_PRODUCTS.length + " urun");
-      toast("Baslangic verileri yuklendi");
-    });
+    openConfirmModal(
+      "Ba\u015flang\u0131\u00e7 \u00dcr\u00fcnleri",
+      "Ba\u015flang\u0131\u00e7 \u00fcr\u00fcnleri eklensin mi?",
+      "EVET, Y\u00dcKLE",
+      false,
+      function () {
+        var i, writes = [], now = Date.now();
+        /* Her urun tek tek set ile yazilir (sirali ve guvenli) */
+        for (i = 0; i < INITIAL_PRODUCTS.length; i++) {
+          writes.push(["set", "products/seed" + (i + 1 < 10 ? "0" + (i + 1) : (i + 1)), {
+            name: INITIAL_PRODUCTS[i][0],
+            buyMultiplier: INITIAL_PRODUCTS[i][1],
+            sellMultiplier: INITIAL_PRODUCTS[i][2],
+            active: true, tvVisible: true, archived: false,
+            order: i + 1, createdAt: now, updatedAt: now
+          }]);
+        }
+        writes.push(["update", "settings", {
+          goldReference: "has_buy",
+          goldDisplayMode: "both",
+          currencyDisplayMode: "both",
+          usdShowMode: "both",
+          eurShowMode: "both",
+          showUsd: true,
+          showEur: true
+        }]);
+        dbWriteMany("Baslangic verileri", writes, function () {
+          logOp("kurulum.onyukleme", INITIAL_PRODUCTS.length + " urun");
+          toast("Baslangic verileri yuklendi");
+        });
+      }
+    );
   }
 
   /* ---------- LOGS ---------- */
@@ -1511,6 +1571,35 @@
    * hicbir sey yazilmaz, yayinlanan tasarim degismez. */
   var themesBuilt = false;
   var previewThemeId = null;
+  var publishingTheme = false;
+
+  function setThemeStatus(msg, isErr) {
+    var el = byId("theme-publish-status");
+    if (!el) { return; }
+    if (!msg) { el.style.display = "none"; el.innerHTML = ""; return; }
+    el.style.display = "block";
+    el.style.borderColor = isErr ? "#c93b2b" : "#2e6e3e";
+    el.style.color = isErr ? "#9e1c14" : "#1e4228";
+    el.style.background = isErr ? "#fff4f3" : "#eef6f0";
+    el.innerHTML = escapeHtml(msg);
+  }
+
+  function setThemeButtonsDisabled(disabled) {
+    var box = byId("theme-cards");
+    if (box) {
+      var btns = box.getElementsByTagName("button"), i, btn;
+      for (i = 0; i < btns.length; i++) {
+        btn = btns[i];
+        if (btn && btn.getAttribute && btn.getAttribute("data-tact") === "publish") {
+          btn.disabled = !!disabled;
+        }
+      }
+    }
+    var pubP = byId("btn-theme-publish-preview");
+    if (pubP) { pubP.disabled = !!disabled; }
+    var rev = byId("btn-theme-revert");
+    if (rev) { rev.disabled = !!disabled; }
+  }
 
   function uiThemeList() {
     if (window.ThemeRegistry && ThemeRegistry.all().length) { return ThemeRegistry.all(); }
@@ -1589,9 +1678,10 @@
   function updateThemeCardsState() { try { updateThemeCards(); } catch (e) {} }
 
   function handleThemeCardClick(ev) {
-    var el = ev.target;
+    ev = ev || window.event;
+    var el = ev ? (ev.target || ev.srcElement) : null;
     while (el && el !== this && !(el.getAttribute && el.getAttribute("data-tact"))) { el = el.parentNode; }
-    if (!el || el === this) { return; }
+    if (!el || el === this || el.disabled) { return; }
     var act = el.getAttribute("data-tact");
     var tid = el.getAttribute("data-tid");
     if (act === "preview") { openThemePreview(tid); }
@@ -1625,23 +1715,47 @@
   }
 
   function publishTheme(id) {
+    if (!id || publishingTheme) { return; }
     var active = activeUiTheme();
-    if (id === active) { toast("Bu tasar\u0131m zaten yay\u0131nda."); return; }
-    if (!window.confirm('"' + themeName(id) + '" tasar\u0131m\u0131 T\u00dcM cihazlarda (TV, telefon, bilgisayar) aktif olacak. Onayl\u0131yor musunuz?')) {
+    if (id === active) {
+      setThemeStatus("Bu tasar\u0131m zaten yay\u0131nda.", false);
+      toast("Bu tasar\u0131m zaten yay\u0131nda.");
       return;
     }
+    var ts = Date.now();
+    publishingTheme = true;
+    setThemeButtonsDisabled(true);
+    setThemeStatus('"' + themeName(id) + '" yay\u0131nlan\u0131yor...', false);
     AppDb.update("settings", {
       prevUserTheme: active,
       activeUserTheme: id,
-      activeUserThemeUpdatedAt: Date.now()
+      activeUserThemeUpdatedAt: ts
     }, function (err) {
-      if (err) { toast("Yay\u0131nlanamad\u0131: " + writeErrorMessage(err)); return; }
+      publishingTheme = false;
+      setThemeButtonsDisabled(false);
+      if (err) {
+        var em = "Yay\u0131nlanamad\u0131: " + writeErrorMessage(err);
+        setThemeStatus(em, true);
+        updateThemeCardsState();
+        toast(em);
+        return;
+      }
       /* Iyimser yerel guncelleme: 5 sn'lik poll beklenmez */
+      if (!state.settings) { state.settings = {}; }
       state.settings.prevUserTheme = active;
       state.settings.activeUserTheme = id;
-      state.settings.activeUserThemeUpdatedAt = Date.now();
+      state.settings.activeUserThemeUpdatedAt = ts;
+      try { cacheAdminSettings(); } catch (e) {}
       updateThemeCardsState();
+      var wrap = byId("theme-preview-wrap");
+      if (wrap && wrap.style.display !== "none") {
+        wrap.style.display = "none";
+        var frame = byId("theme-preview-frame");
+        if (frame) { frame.src = "about:blank"; }
+        previewThemeId = null;
+      }
       logOp("tasarim.yayinla", id + " (onceki: " + active + ")");
+      setThemeStatus('"' + themeName(id) + '" yay\u0131nland\u0131 \u2014 t\u00fcm ekranlar yeni tasar\u0131ma ge\u00e7ti.', false);
       toast("Yay\u0131nland\u0131 \u2014 a\u00e7\u0131k ekranlar sayfa yenilemeden yeni tasar\u0131ma ge\u00e7ti");
     });
   }
@@ -1650,9 +1764,10 @@
     var devBtns = document.getElementsByClassName("theme-dev-btns");
     if (devBtns.length) {
       devBtns[0].onclick = function (ev) {
-        var el = ev.target;
+        ev = ev || window.event;
+        var el = ev ? (ev.target || ev.srcElement) : null;
         while (el && el !== this && !(el.getAttribute && el.getAttribute("data-dev"))) { el = el.parentNode; }
-        if (!el || el === this) { return; }
+        if (!el || el === this || el.disabled) { return; }
         var dev = el.getAttribute("data-dev");
         if (dev) { setPreviewDevice(dev); }
       };
@@ -1803,8 +1918,10 @@
     }, "Veri merkezi ayari", function () {
       dcUserDirty = false;
       state.dcSaveErr = null;
+      if (!state.settings) { state.settings = {}; }
       state.settings.priceDataCenter = selectedDc;
       state.settings.canlidovizIntervalSec = validInt;
+      cacheAdminSettings();
       syncDataCenterUi(true);
       renderOverview();
       renderMarket();
@@ -1913,10 +2030,175 @@
     }
   }
 
+  /* ---------- ONAY MODALI (window.confirm yerine Mobil/PWA uyumlu) ---------- */
+  var pendingConfirmCb = null;
+  function openConfirmModal(title, msg, okLabel, isDanger, onConfirm) {
+    var m = byId("confirm-modal");
+    var t = byId("confirm-title"), mg = byId("confirm-msg"), ok = byId("confirm-ok");
+    if (!m || !ok) {
+      if (typeof onConfirm === "function") { onConfirm(); }
+      return;
+    }
+    pendingConfirmCb = typeof onConfirm === "function" ? onConfirm : null;
+    if (t) { t.innerHTML = escapeHtml(title || "Onay"); }
+    if (mg) { mg.innerHTML = escapeHtml(msg || ""); }
+    ok.innerHTML = escapeHtml(okLabel || "ONAYLA");
+    ok.className = isDanger ? "btn btn-danger" : "btn";
+    m.style.display = "flex";
+    try { ok.focus(); } catch (e) {}
+  }
+  function closeConfirmModal() {
+    pendingConfirmCb = null;
+    var m = byId("confirm-modal");
+    if (m) { m.style.display = "none"; }
+  }
+  function bindConfirmModalEvents() {
+    var m = byId("confirm-modal"), ok = byId("confirm-ok"), cancel = byId("confirm-cancel");
+    if (ok) {
+      ok.onclick = function () {
+        var cb = pendingConfirmCb;
+        closeConfirmModal();
+        if (cb) { try { cb(); } catch (e) { toast("İşlem hatası: " + e.message); } }
+      };
+    }
+    if (cancel) { cancel.onclick = closeConfirmModal; }
+    if (m) {
+      m.onclick = function (ev) {
+        ev = ev || window.event;
+        var target = ev ? (ev.target || ev.srcElement) : null;
+        if (target === m) { closeConfirmModal(); }
+      };
+    }
+    if (document.addEventListener) {
+      document.addEventListener("keydown", function (ev) {
+        if (ev && (ev.keyCode === 27 || ev.key === "Escape") && pendingConfirmCb) {
+          closeConfirmModal();
+        }
+      });
+    }
+  }
+
+  function bindAllControls() {
+    var btnLogout = byId("btn-logout");
+    if (btnLogout) {
+      btnLogout.onclick = function () {
+        /* PostHog oturum kimligini sifirla: sonraki kullaniciya karismasin. */
+        try { if (window.AppAnalytics) { window.AppAnalytics.reset(); } } catch (e) {}
+        AppDb.logout(function () { window.location.href = "login.html"; });
+      };
+    }
+    var btnAddProd = byId("btn-add-product");
+    if (btnAddProd) { btnAddProd.onclick = addProduct; }
+    var btnAddAd = byId("btn-add-ad");
+    if (btnAddAd) { btnAddAd.onclick = addAd; }
+    var btnSaveTv = byId("btn-save-tvview");
+    if (btnSaveTv) { btnSaveTv.onclick = saveTvView; }
+    var btnSaveBrand = byId("btn-save-branding");
+    if (btnSaveBrand) { btnSaveBrand.onclick = saveBranding; }
+    var btnUsersLogout = byId("btn-users-logout");
+    if (btnUsersLogout) {
+      btnUsersLogout.onclick = function () {
+        try { if (window.AppAnalytics) { window.AppAnalytics.reset(); } } catch (e) {}
+        AppDb.logout(function () { window.location.href = "login.html"; });
+      };
+    }
+    var btnAddIban = byId("btn-add-iban");
+    if (btnAddIban) {
+      btnAddIban.onclick = function () {
+        var box = byId("iban-editor-list");
+        if (!box) { return; }
+        tvViewDirty = true;
+        var r = makeIbanRowEl({ bank: "", holder: "", iban: "" });
+        box.appendChild(r);
+        var firstInp = r.getElementsByTagName("input")[0];
+        if (firstInp) { try { firstInp.focus(); } catch (e) {} }
+      };
+    }
+    var tvDirtyIds = [
+      "gold-mode", "gold-round-step", "cur-section-hide", "tv-note-input",
+      "tv-theme-select", "theme-switch-show", "wa-enable", "wa-number", "wa-message",
+      "store-phone-input", "store-address-input", "store-map-input"
+    ];
+    var tdIdx, tdEl;
+    for (tdIdx = 0; tdIdx < tvDirtyIds.length; tdIdx++) {
+      tdEl = byId(tvDirtyIds[tdIdx]);
+      if (tdEl) {
+        tdEl.oninput = function () { tvViewDirty = true; };
+        tdEl.onchange = function () { tvViewDirty = true; };
+      }
+    }
+    try { bindDataCenterSection(); } catch (e) {}
+    var seedBtn = byId("btn-run-seed");
+    if (seedBtn) { seedBtn.onclick = runSeed; }
+
+    /* Gorsel yukleme baglayicilari (Storage yapilandirilmadiysa hata verir, cokmez) */
+    try {
+      bindUpload("btn-ad-upload", "ad-file", "ad-img", "ads", "ad-upload-status");
+      bindUpload("btn-logo-upload", "brand-logo-file", "brand-logo-input", "branding", "logo-upload-status");
+    } catch (e) {}
+
+    var grBuy = byId("gr-buy"), grSell = byId("gr-sell");
+    if (grBuy) { grBuy.onchange = function () { if (this.checked) { setGoldReference("has_buy"); } }; }
+    if (grSell) { grSell.onchange = function () { if (this.checked) { setGoldReference("has_sell"); } }; }
+
+    /* USD/EUR alanlari: acik KAYDET / SIFIRLA dugmeleri, yazarken canli onizleme ve Enter ile kaydet */
+    function bindCurInput(id, isUsd) {
+      var el = byId(id);
+      if (!el) { return; }
+      el.oninput = function () {
+        if (isUsd) { usdDirty = true; } else { eurDirty = true; }
+        renderCurPreviews();
+      };
+      el.onkeydown = function (ev) {
+        if ((ev && (ev.keyCode === 13 || ev.key === "Enter"))) {
+          try { ev.preventDefault(); } catch (e) {}
+          if (isUsd) { saveUsd(); } else { saveEur(); }
+        }
+      };
+    }
+    bindCurInput("usd-buy-adj", true);
+    bindCurInput("usd-sell-adj", true);
+    bindCurInput("eur-buy-adj", false);
+    bindCurInput("eur-sell-adj", false);
+    var btnSaveUsd = byId("btn-save-usd"); if (btnSaveUsd) { btnSaveUsd.onclick = saveUsd; }
+    var btnResetUsd = byId("btn-reset-usd"); if (btnResetUsd) { btnResetUsd.onclick = resetUsd; }
+    var btnSaveEur = byId("btn-save-eur"); if (btnSaveEur) { btnSaveEur.onclick = saveEur; }
+    var btnResetEur = byId("btn-reset-eur"); if (btnResetEur) { btnResetEur.onclick = resetEur; }
+    var btnHasPlus = byId("has-offset-plus"); if (btnHasPlus) { btnHasPlus.onclick = function () { setHasOffsetSign("+"); }; }
+    var btnHasMinus = byId("has-offset-minus"); if (btnHasMinus) { btnHasMinus.onclick = function () { setHasOffsetSign("-"); }; }
+    var hasOffInput = byId("has-offset-amount");
+    if (hasOffInput) {
+      hasOffInput.oninput = function () {
+        var v = String(hasOffInput.value || "").replace(/^\s+/, "");
+        if (v.charAt(0) === "-") {
+          hasOffsetSign = "-";
+          updateHasOffsetSignBtns();
+        }
+        hasOffsetDirty = true;
+        renderHasPreview();
+      };
+      hasOffInput.onkeydown = function (ev) {
+        if (ev && (ev.keyCode === 13 || ev.key === "Enter")) {
+          try { ev.preventDefault(); } catch (e) {}
+          saveHasOffset();
+        }
+      };
+    }
+    var btnSaveHasOff = byId("btn-save-has-offset"); if (btnSaveHasOff) { btnSaveHasOff.onclick = saveHasOffset; }
+    var btnResetHasOff = byId("btn-reset-has-offset"); if (btnResetHasOff) { btnResetHasOff.onclick = resetHasOffset; }
+    var usdShow = byId("usd-show"); if (usdShow) { usdShow.onchange = saveUsd; }
+    var usdMode = byId("usd-mode"); if (usdMode) { usdMode.onchange = saveUsd; }
+    var eurShow = byId("eur-show"); if (eurShow) { eurShow.onchange = saveEur; }
+    var eurMode = byId("eur-mode"); if (eurMode) { eurMode.onchange = saveEur; }
+  }
+
   /* ---------- MAIN ---------- */
   function main() {
     try { setupMenu(); } catch (e) {}
     try { bindEditModalEvents(); } catch (e) {}
+    try { bindConfirmModalEvents(); } catch (e) {}
+    try { bindThemeSection(); } catch (e) {}
+    try { bindAllControls(); } catch (e) {}
     renderAdminFromCache();
     requireAuth(function () {
       initAdminFallbackManager();
@@ -1939,111 +2221,6 @@
           });
         }
       } catch (e) {}
-      byId("btn-logout").onclick = function () {
-        /* PostHog oturum kimligini sifirla: sonraki kullaniciya karismasin. */
-        try { if (window.AppAnalytics) { window.AppAnalytics.reset(); } } catch (e) {}
-        AppDb.logout(function () { window.location.href = "login.html"; });
-      };
-      byId("btn-add-product").onclick = addProduct;
-      byId("btn-add-ad").onclick = addAd;
-      byId("btn-save-tvview").onclick = saveTvView;
-      byId("btn-save-branding").onclick = saveBranding;
-      var btnUsersLogout = byId("btn-users-logout");
-      if (btnUsersLogout) {
-        btnUsersLogout.onclick = function () {
-          try { if (window.AppAnalytics) { window.AppAnalytics.reset(); } } catch (e) {}
-          AppDb.logout(function () { window.location.href = "login.html"; });
-        };
-      }
-      var btnAddIban = byId("btn-add-iban");
-      if (btnAddIban) {
-        btnAddIban.onclick = function () {
-          var box = byId("iban-editor-list");
-          if (!box) { return; }
-          tvViewDirty = true;
-          var r = makeIbanRowEl({ bank: "", holder: "", iban: "" });
-          box.appendChild(r);
-          var firstInp = r.getElementsByTagName("input")[0];
-          if (firstInp) { try { firstInp.focus(); } catch (e) {} }
-        };
-      }
-      var tvDirtyIds = [
-        "gold-mode", "gold-round-step", "cur-section-hide", "tv-note-input",
-        "tv-theme-select", "theme-switch-show", "wa-enable", "wa-number", "wa-message",
-        "store-phone-input", "store-address-input", "store-map-input"
-      ];
-      var tdIdx, tdEl;
-      for (tdIdx = 0; tdIdx < tvDirtyIds.length; tdIdx++) {
-        tdEl = byId(tvDirtyIds[tdIdx]);
-        if (tdEl) {
-          tdEl.oninput = function () { tvViewDirty = true; };
-          tdEl.onchange = function () { tvViewDirty = true; };
-        }
-      }
-      try { bindThemeSection(); } catch (e) {}
-      try { bindDataCenterSection(); } catch (e) {}
-      var seedBtn = byId("btn-run-seed");
-      if (seedBtn) { seedBtn.onclick = runSeed; }
-
-      /* Gorsel yukleme baglayicilari (Storage yapilandirilmadiysa hata verir, cokmez) */
-      try {
-        bindUpload("btn-ad-upload", "ad-file", "ad-img", "ads", "ad-upload-status");
-        bindUpload("btn-logo-upload", "brand-logo-file", "brand-logo-input", "branding", "logo-upload-status");
-      } catch (e) {}
-
-      byId("gr-buy").onchange = function () { if (this.checked) { setGoldReference("has_buy"); } };
-      byId("gr-sell").onchange = function () { if (this.checked) { setGoldReference("has_sell"); } };
-
-      /* USD/EUR alanlari: acik KAYDET / SIFIRLA dugmeleri, yazarken canli onizleme ve Enter ile kaydet */
-      function bindCurInput(id, isUsd) {
-        var el = byId(id);
-        if (!el) { return; }
-        el.oninput = function () {
-          if (isUsd) { usdDirty = true; } else { eurDirty = true; }
-          renderCurPreviews();
-        };
-        el.onkeydown = function (ev) {
-          if ((ev && (ev.keyCode === 13 || ev.key === "Enter"))) {
-            try { ev.preventDefault(); } catch (e) {}
-            if (isUsd) { saveUsd(); } else { saveEur(); }
-          }
-        };
-      }
-      bindCurInput("usd-buy-adj", true);
-      bindCurInput("usd-sell-adj", true);
-      bindCurInput("eur-buy-adj", false);
-      bindCurInput("eur-sell-adj", false);
-      var btnSaveUsd = byId("btn-save-usd"); if (btnSaveUsd) { btnSaveUsd.onclick = saveUsd; }
-      var btnResetUsd = byId("btn-reset-usd"); if (btnResetUsd) { btnResetUsd.onclick = resetUsd; }
-      var btnSaveEur = byId("btn-save-eur"); if (btnSaveEur) { btnSaveEur.onclick = saveEur; }
-      var btnResetEur = byId("btn-reset-eur"); if (btnResetEur) { btnResetEur.onclick = resetEur; }
-      var btnHasPlus = byId("has-offset-plus"); if (btnHasPlus) { btnHasPlus.onclick = function () { setHasOffsetSign("+"); }; }
-      var btnHasMinus = byId("has-offset-minus"); if (btnHasMinus) { btnHasMinus.onclick = function () { setHasOffsetSign("-"); }; }
-      var hasOffInput = byId("has-offset-amount");
-      if (hasOffInput) {
-        hasOffInput.oninput = function () {
-          var v = String(hasOffInput.value || "").replace(/^\s+/, "");
-          if (v.charAt(0) === "-") {
-            hasOffsetSign = "-";
-            updateHasOffsetSignBtns();
-          }
-          hasOffsetDirty = true;
-          renderHasPreview();
-        };
-        hasOffInput.onkeydown = function (ev) {
-          if (ev && (ev.keyCode === 13 || ev.key === "Enter")) {
-            try { ev.preventDefault(); } catch (e) {}
-            saveHasOffset();
-          }
-        };
-      }
-      var btnSaveHasOff = byId("btn-save-has-offset"); if (btnSaveHasOff) { btnSaveHasOff.onclick = saveHasOffset; }
-      var btnResetHasOff = byId("btn-reset-has-offset"); if (btnResetHasOff) { btnResetHasOff.onclick = resetHasOffset; }
-      byId("usd-show").onchange = saveUsd;
-      byId("usd-mode").onchange = saveUsd;
-      byId("eur-show").onchange = saveEur;
-      byId("eur-mode").onchange = saveEur;
-
       /* Kurulum dugmesi yalnizca urun yoksa renderProducts icinde gosterilir */
     });
   }
@@ -2127,7 +2304,12 @@
 
   try {
     if (document.addEventListener) {
-      document.addEventListener("DOMContentLoaded", function () { try { main(); } catch (e) { alert(e.message); } });
+      document.addEventListener("DOMContentLoaded", function () {
+        try { main(); } catch (e) {
+          try { toast("Başlatma hatası: " + e.message); } catch (e2) {}
+          if (window.console && console.error) { console.error(e); }
+        }
+      });
     } else { window.onload = main; }
   } catch (e) {}
 })();
